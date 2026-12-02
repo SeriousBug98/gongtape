@@ -1,6 +1,7 @@
 ---
 title: 개인정보 처리방침 · Privacy Policy
 permalink: /privacy/
+layout: default
 paper: true
 lang: ko
 ---
