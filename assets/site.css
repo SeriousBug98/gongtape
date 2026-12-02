@@ -1,0 +1,1020 @@
+/* 공테이프 랜딩 페이지와 처리방침. 색·글꼴·모양은 앱과 같다 (앱 코드에서 옮김, 12/2) */
+
+@font-face {
+  font-family: "Plex KR";
+  src: url("fonts/plex-kr-400.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Plex KR";
+  src: url("fonts/plex-kr-600.woff2") format("woff2");
+  font-weight: 600;
+  font-display: swap;
+}
+
+/* 바탕색은 장면마다 바뀐다. 곡 색 바탕은 2.5초에 걸쳐 (앱 SongBackground와 같음) */
+@property --ground {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #33302E;
+}
+
+:root {
+  --ground: #33302E;
+  --tape: #33302E;    /* 앱 대표 색 */
+  --label: #EEEAE3;   /* 카세트 라벨 종이 */
+  --paper: #F7F7F4;   /* 일기 종이 */
+  --ink: #2B2725;     /* 종이 위 글자 */
+  --ink-soft: #7A716A;
+  --text: #F3EFE6;    /* 어두운 바탕 위 글자 */
+  --muted: rgba(243, 239, 230, 0.66);
+  --edge: rgba(243, 239, 230, 0.22);
+  --ease-out: cubic-bezier(0, 0, 0.58, 1); /* SwiftUI easeOut */
+  transition: --ground 2.5s ease-in-out;
+}
+
+* { box-sizing: border-box; }
+
+html { background: #242120; }
+
+body {
+  margin: 0;
+  color: var(--text);
+  font: 400 17px/1.75 "Plex KR", "Apple SD Gothic Neo", system-ui, sans-serif;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+  -webkit-font-smoothing: antialiased;
+}
+
+main {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 4.5rem 1.5rem 4rem;
+}
+
+a {
+  color: inherit;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.25em;
+}
+a:focus-visible,
+button:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 3px;
+}
+
+h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+p { margin: 0 0 0.75rem; }
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ════════ 랜딩 페이지 ════════ */
+
+.landing main {
+  max-width: none;
+  padding: 0;
+}
+.landing .defs { position: absolute; }
+
+/* 바탕: 장면 색 + 입자 질감 (앱 GrainLayer, 겹치기 12%) */
+.ground {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: var(--ground);
+}
+.ground::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: url("img/grain.png");
+  mix-blend-mode: overlay;
+  opacity: 0.12;
+}
+
+.scene { position: relative; }
+
+.scene h2 {
+  margin: 0;
+  font-size: clamp(1.75rem, 3.2vw, 2.6rem);
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.copy p {
+  margin: 1.1rem 0 0;
+  color: var(--muted);
+  font-size: clamp(1rem, 1.4vw, 1.1875rem);
+  line-height: 1.7;
+}
+
+/* ── 릴: 앱 ReelShape. 평소 9초에 한 바퀴 (40°/초), 되감기는 바깥 겹에 따로 ── */
+
+.reel {
+  display: block;
+  flex: none;
+  width: calc(34 * var(--u));
+  height: calc(34 * var(--u));
+  color: var(--label);
+}
+.reel-wind,
+.reel-spin {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.reel-spin {
+  animation: spin 9s linear infinite;
+  animation-play-state: paused;
+}
+.is-playing .reel-spin { animation-play-state: running; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ── 카세트: 앱 CassetteView (360×200pt). --u = 앱 1pt의 크기 ── */
+
+.cassette {
+  position: relative;
+  flex: none;
+  width: calc(360 * var(--u));
+  height: calc(200 * var(--u));
+  border-radius: calc(13 * var(--u));
+  background: rgba(255, 255, 255, 0.12);
+  box-shadow: inset 0 0 0 calc(1.5 * var(--u)) rgba(255, 255, 255, 0.42);
+}
+.label {
+  position: absolute;
+  text-align: left;
+  top: calc(16 * var(--u));
+  left: calc(21 * var(--u));
+  right: calc(21 * var(--u));
+  height: calc(157 * var(--u));
+  padding: calc(11 * var(--u)) calc(13 * var(--u)) 0;
+  color: var(--ink);
+  background: var(--label);
+  border-radius: calc(4 * var(--u));
+}
+.label-top {
+  display: flex;
+  gap: calc(11 * var(--u));
+  height: calc(74 * var(--u));
+}
+.label-cover {
+  position: relative;
+  flex: none;
+  width: calc(74 * var(--u));
+  height: calc(74 * var(--u));
+  overflow: hidden;
+  border-radius: calc(5 * var(--u));
+}
+.label-cover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.label-text {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-width: 0;
+}
+.label-date {
+  display: flex;
+  align-items: last baseline;
+  gap: calc(6 * var(--u));
+  margin: 0;
+}
+.label-day {
+  height: calc(38 * var(--u));
+  font-size: calc(42 * var(--u));
+  font-weight: 600;
+  line-height: calc(40 * var(--u));
+  letter-spacing: calc(-1.5 * var(--u));
+}
+.label-month {
+  font-size: calc(11 * var(--u));
+  font-weight: 600;
+  line-height: 1.2;
+}
+.label-song {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.label-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: calc(13 * var(--u));
+  font-weight: 600;
+}
+.label-artist {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--ink-soft);
+  font-size: calc(11 * var(--u));
+}
+/* 라벨에 뚫린 창: 뒤의 카세트 몸통(흰색 12%)이 보인다 */
+.label-window {
+  position: absolute;
+  left: 50%;
+  bottom: calc(13 * var(--u));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: calc(192 * var(--u));
+  height: calc(50 * var(--u));
+  padding: 0 calc(8 * var(--u));
+  transform: translateX(-50%);
+  background: color-mix(in srgb, var(--ground), #fff 12%);
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 calc(1.5 * var(--u)) rgba(0, 0, 0, 0.25);
+}
+
+/* ── 1·2 그날의 장면 ── */
+
+.opening {
+  --u: min(2.1px, calc((100vw - 2.5rem) / 360), calc(44vh / 200));
+}
+.hero-area {
+  position: relative;
+  height: 88vh;
+  height: 88svh;
+  overflow: hidden;
+}
+.hero {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #241612;
+}
+.hero img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  animation: drift 14s var(--ease-out) both;
+}
+@keyframes drift { from { transform: scale(1); } to { transform: scale(1.04); } }
+.hero-shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, rgba(20, 12, 10, 0) 45%, rgba(20, 12, 10, 0.72) 100%);
+}
+.line1 {
+  position: absolute;
+  left: clamp(1.25rem, 6vw, 6rem);
+  right: 1.25rem;
+  bottom: clamp(3.5rem, 13vh, 8rem);
+  margin: 0;
+  font-size: clamp(2rem, 5.4vw, 4.6rem);
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+/* 처음 한 줄 통째로 천천히 떠오른다. 스크롤로 사라지는 건 바깥 p가 맡는다 */
+.line1 span {
+  display: inline-block;
+  animation: rise 1.6s var(--ease-out) 0.4s both;
+}
+@keyframes rise { from { opacity: 0; transform: translateY(0.4em); } }
+/* 스크롤 안내: 숨 쉬듯 깜박이는 얇은 줄. 사라질 때는 바깥 겹을 흐린다 (CSS 움직임이 안쪽 투명도를 쥐고 있어서) */
+.cue-wrap { position: absolute; inset: 0; pointer-events: none; }
+.cue {
+  position: absolute;
+  left: 50%;
+  bottom: 1.5rem;
+  width: 1px;
+  height: 2.75rem;
+  background: var(--text);
+  animation: breathe 2.8s ease-in-out 2s infinite both;
+}
+@keyframes breathe { 0%, 100% { opacity: 0.15; } 50% { opacity: 0.7; } }
+
+.tape-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 4.5rem 1.25rem 2rem;
+  text-align: center;
+}
+.line2 {
+  margin: 2.6rem 0 0;
+  font-size: clamp(2rem, 4.6vw, 3.6rem);
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+}
+.opening-sub {
+  margin: 1rem 0 0;
+  color: var(--muted);
+  font-size: clamp(1rem, 1.5vw, 1.1875rem);
+  text-wrap: balance;
+}
+
+/* ── 3 쓰는 동안: 쓰기 창 (앱 880×660pt). --w = 앱 1pt ── */
+
+.writing {
+  --w: calc((100vw - 2.5rem) / 880);
+  --u: var(--w);
+}
+.writing .stage {
+  display: flex;
+  flex-direction: column;
+  gap: 3rem;
+  padding: 5rem 1.25rem;
+}
+.writing .copy { max-width: 26rem; }
+.win-wrap {
+  position: relative;
+  padding-top: calc(70 * var(--w));
+}
+.win {
+  position: relative;
+  width: calc(880 * var(--w));
+  height: calc(660 * var(--w));
+  background: color-mix(in srgb, var(--ground), #000 10%);
+  border-radius: calc(12 * var(--w));
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14), 0 calc(40 * var(--w)) calc(90 * var(--w)) rgba(0, 0, 0, 0.45);
+  font-size: calc(14 * var(--w));
+}
+.win-dots {
+  position: absolute;
+  top: calc(10 * var(--w));
+  left: calc(10 * var(--w));
+  display: flex;
+  gap: calc(10 * var(--w));
+}
+.win-dots i {
+  width: calc(13 * var(--w));
+  height: calc(13 * var(--w));
+  background: #FF5F57;
+  border-radius: 50%;
+}
+.win-dots i + i { background: #FEBC2E; }
+.win-dots i + i + i { background: #28C840; }
+.win-head {
+  position: absolute;
+  top: calc(49 * var(--w));
+  left: calc(16 * var(--w));
+  right: calc(16 * var(--w));
+  display: flex;
+  align-items: center;
+  height: calc(38 * var(--w));
+}
+.win-date {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: calc(12.5 * var(--w));
+}
+.win-frame {
+  padding: calc(7 * var(--w));
+  border-radius: calc(12 * var(--w));
+  box-shadow: inset 0 0 0 calc(1.5 * var(--w)) rgba(255, 255, 255, 0.2);
+}
+.win .win-frame {
+  position: absolute;
+  top: calc(96 * var(--w));
+  left: calc(16 * var(--w));
+  right: calc(16 * var(--w));
+  bottom: calc(60 * var(--w));
+}
+.win-paper {
+  height: 100%;
+  padding: calc(22 * var(--w)) calc(20 * var(--w));
+  color: var(--ink);
+  background: var(--paper);
+  border-radius: calc(7 * var(--w));
+}
+.win-paper p {
+  margin: 0;
+  font-size: calc(15 * var(--w));
+  line-height: 1.9;
+  white-space: pre-wrap;
+}
+.win-foot {
+  position: absolute;
+  left: calc(16 * var(--w));
+  right: calc(16 * var(--w));
+  bottom: calc(14 * var(--w));
+  display: flex;
+  justify-content: space-between;
+}
+.fake-btn {
+  display: inline-flex;
+  align-items: center;
+  height: calc(34 * var(--w));
+  padding: 0 calc(16 * var(--w));
+  color: var(--text);
+  background: none;
+  border: 0;
+  border-radius: calc(7 * var(--w));
+  box-shadow: inset 0 0 0 1px rgba(243, 239, 230, 0.45);
+  font: inherit;
+  font-size: calc(14 * var(--w));
+}
+.fake-btn.solid {
+  color: var(--ink);
+  background: var(--text);
+  box-shadow: none;
+  font-weight: 600;
+}
+
+/* 노래 자리: 앱 SongSpotView (릴 20 · 커버 28 · 릴 20). --s = 1pt */
+.spot {
+  --u: calc(20 / 34 * var(--s));
+  display: flex;
+  align-items: center;
+  gap: calc(9 * var(--s));
+  height: calc(37 * var(--s));
+  padding: 0 calc(9 * var(--s));
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: calc(8 * var(--s));
+  box-shadow: inset 0 0 0 calc(1 * var(--s)) rgba(255, 255, 255, 0.22);
+}
+.spot-cover {
+  position: relative;
+  flex: none;
+  width: calc(28 * var(--s));
+  height: calc(28 * var(--s));
+  overflow: hidden; /* 앱의 .clipped(): 새 커버는 칸 안에서만 미끄러진다 */
+  border-radius: calc(3 * var(--s));
+}
+.spot-cover img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.spot-lines {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin-left: calc(12 * var(--s));
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.spot-title {
+  font-size: calc(14 * var(--s));
+  font-weight: 600;
+}
+.spot-artist {
+  color: var(--muted);
+  font-size: calc(12 * var(--s));
+}
+.win { --s: var(--w); }
+.zoom {
+  --s: calc(2.6 * var(--w));
+  position: absolute;
+  top: 0;
+  left: calc(-24 * var(--w));
+  display: flex;
+  align-items: center;
+  padding: calc(10 * var(--s)) calc(14 * var(--s)) calc(10 * var(--s)) calc(10 * var(--s));
+  background: color-mix(in srgb, var(--ground), #000 18%);
+  border-radius: calc(12 * var(--s));
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2), 0 calc(24 * var(--w)) calc(60 * var(--w)) rgba(0, 0, 0, 0.5);
+}
+
+/* ── 4 오늘의 노래 → 5 덮기 ── */
+
+.card {
+  --u: min(1.5px, calc((100vw - 2.5rem) / 360));
+}
+.card .stage {
+  position: relative;
+  padding: 5rem 1.25rem;
+}
+.close-ground {
+  position: absolute;
+  inset: 0;
+  background: var(--tape);
+  opacity: 0;
+  pointer-events: none;
+}
+.card-row {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2.5rem;
+  margin-top: 2.5rem;
+}
+.card-excerpt {
+  max-width: calc(360 * var(--u));
+  margin: 1.25rem 0 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 1rem;
+  line-height: 1.9;
+}
+.pick h3 {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+.pick-hint {
+  margin: 0.4rem 0 1rem;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+.pick-list {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pick-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.45rem;
+  color: inherit;
+  text-align: left;
+  background: rgba(255, 255, 255, 0.06);
+  border: 0;
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 1px rgba(243, 239, 230, 0.26);
+  font: inherit;
+  cursor: pointer;
+}
+.pick-row img {
+  flex: none;
+  width: 3rem;
+  height: 3rem;
+  object-fit: cover;
+  border-radius: 6px;
+}
+.pick-row > span { display: flex; flex-direction: column; line-height: 1.35; }
+.pick-row b { font-size: 1.0625rem; font-weight: 600; }
+.pick-row b + span { color: var(--muted); font-size: 0.875rem; }
+.pick-row[aria-pressed="true"] {
+  background: rgba(255, 255, 255, 0.12);
+  box-shadow: inset 0 0 0 3px var(--text);
+}
+
+/* 케이스: 앱 CassetteCase (436×250pt, 테이프는 62·25pt 자리).
+   움직이지 않는 화면에서는 케이스가 화면 폭에 맞게 따로 줄어든다 (움직일 때는 테이프와 같은 크기여야 한다) */
+html:not(.motion) .case-block { --u: min(1.5px, calc((100vw - 2.5rem) / 436)); }
+.case-block {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2.5rem;
+  margin-top: 5rem;
+  text-align: center;
+}
+.case {
+  position: relative;
+  flex: none;
+  width: calc(436 * var(--u));
+  height: calc(250 * var(--u));
+}
+.case-shell,
+.case-front {
+  position: absolute;
+  inset: 0;
+  border-radius: calc(8 * var(--u));
+}
+.case-shell {
+  background: rgba(255, 255, 255, 0.05);
+  box-shadow: inset 0 0 0 calc(1.5 * var(--u)) rgba(255, 255, 255, var(--case-edge, 0.45));
+}
+.case-inner {
+  position: absolute;
+  inset: calc(6 * var(--u));
+  border-radius: calc(5 * var(--u));
+  box-shadow: inset 0 0 0 calc(1 * var(--u)) rgba(255, 255, 255, 0.16);
+}
+/* 왼쪽 옆 띠는 비워 둔다 (앱과 같음) */
+.case-spine {
+  position: absolute;
+  top: calc(10 * var(--u));
+  bottom: calc(10 * var(--u));
+  left: calc(10 * var(--u));
+  width: calc(34 * var(--u));
+  background: var(--label);
+  border-radius: calc(3 * var(--u));
+}
+.case-tape {
+  position: absolute;
+  left: calc(62 * var(--u));
+  top: calc(25 * var(--u));
+}
+.case-front {
+  background:
+    linear-gradient(135deg, transparent 18%, rgba(255, 255, 255, 0.18) 26%, transparent 36%, transparent 42%, rgba(255, 255, 255, 0.1) 45%, transparent 49%),
+    rgba(255, 255, 255, 0.08);
+  pointer-events: none;
+}
+
+/* ── 6 되감는 날: 달력 (앱 PastCalendarView) ── */
+
+.rewind {
+  display: flex;
+  align-items: center;
+  min-height: 100vh;
+  min-height: 100svh;
+  padding: 5rem 1.25rem;
+}
+.cal-view,
+.detail {
+  width: 100%;
+  max-width: 76rem;
+  margin: 0 auto;
+}
+.cal-view {
+  display: flex;
+  flex-direction: column;
+  gap: 2.5rem;
+}
+.cal { flex: 1; min-width: 0; }
+.cal-month {
+  margin: 0 0 1rem;
+  font-size: 1.25rem;
+  font-weight: 600;
+  text-align: center;
+}
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: clamp(4px, 0.9vw, 10px);
+}
+.wd {
+  color: var(--muted);
+  font-size: 0.875rem;
+  text-align: center;
+}
+.day {
+  position: relative;
+  aspect-ratio: 1;
+  color: var(--muted);
+  font-size: clamp(0.6875rem, 1.1vw, 0.875rem);
+}
+.day > .num {
+  position: absolute;
+  top: 6%;
+  left: 8%;
+}
+.day-btn {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  overflow: hidden;
+  background: none;
+  border: 0;
+  border-radius: 9%;
+  cursor: pointer;
+}
+.day-btn img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* 커버 귀퉁이의 종이 딱지 */
+.tag {
+  position: absolute;
+  top: 5%;
+  left: 5%;
+  padding: 0 0.3em;
+  color: var(--ink);
+  background: var(--label);
+  border-radius: 3px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.day-btn .silent { position: absolute; inset: 0; }
+/* 노래 없이 쓴 날: 앱 아이콘의 빈 라벨 (흐린 줄 두 개) */
+.silent,
+.silent-cover {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 17%;
+  padding: 0 18%;
+  background: #CBC6C0;
+}
+.silent i,
+.silent-cover i {
+  display: block;
+  height: 1.5px;
+  background: rgba(43, 39, 37, 0.25);
+}
+
+/* 일기 보기 (앱 DiaryDetailView) */
+.detail {
+  --w: 1px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+}
+.detail[hidden] { display: none; }
+.detail-date {
+  margin: 0 0 1rem;
+  font-size: clamp(1.4rem, 2.2vw, 1.75rem);
+}
+.detail .win-frame { display: flex; min-height: 18rem; }
+.detail .win-paper { flex: 1; height: auto; }
+.detail-date:focus { outline: none; }
+.detail .win-paper {
+  padding: 1.5rem 1.4rem;
+  font-size: 1.0625rem;
+}
+.detail-text {
+  margin: 0;
+  line-height: 2;
+  white-space: pre-wrap;
+}
+.detail-side h3 {
+  margin: 0 0 1rem;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+.detail-cover {
+  display: block;
+  width: min(100%, 20rem);
+  aspect-ratio: 1;
+  padding: 0;
+  overflow: hidden;
+  background: none;
+  border: 0;
+  border-radius: 7%;
+  cursor: pointer;
+}
+.detail-cover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.detail-caption {
+  min-height: 1.75em;
+  margin: 0.75rem 0 1rem;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+.detail-list {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.detail-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.45rem;
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 1px rgba(243, 239, 230, 0.26);
+}
+.detail-list li.is-day { box-shadow: inset 0 0 0 3px var(--text); }
+.detail-list img {
+  width: 3rem;
+  height: 3rem;
+  object-fit: cover;
+  border-radius: 6px;
+}
+.detail-list span { display: flex; flex-direction: column; line-height: 1.35; }
+.detail-list b { font-weight: 600; }
+.detail-list b + span { color: var(--muted); font-size: 0.875rem; }
+.detail-silent { display: flex; flex-direction: column; gap: 0.3rem; }
+.detail-silent[hidden], .detail-song[hidden], .cal-view[hidden] { display: none; }
+.silent-cover {
+  width: min(100%, 20rem);
+  aspect-ratio: 1;
+  margin-bottom: 0.6rem;
+  border-radius: 7%;
+}
+.detail-silent span { color: var(--muted); font-size: 0.875rem; }
+.detail-back {
+  justify-self: start;
+  height: 2.75rem;
+  padding: 0 1.4rem;
+  border-radius: 10px;
+  font-size: 1.0625rem;
+  cursor: pointer;
+}
+
+/* ── 7 끝 ── */
+
+.end {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 44rem;
+  margin: 0 auto;
+  padding: 7rem 1.5rem 5rem;
+  text-align: center;
+}
+.end-tape { --u: min(1.1px, calc((100vw - 3rem) / 360)); }
+.end-name {
+  padding: calc(14 * var(--u)) calc(4 * var(--u)) calc(8 * var(--u));
+  border-bottom: calc(1.5 * var(--u)) solid rgba(43, 39, 37, 0.2);
+  font-size: calc(30 * var(--u));
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  text-align: left;
+}
+.end .end-sub {
+  margin-top: 2.25rem;
+  font-size: clamp(1.4rem, 2.6vw, 1.9rem);
+}
+.facts {
+  margin: 1.5rem 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+.facts li + li { margin-top: 0.35rem; }
+.blocks {
+  width: 100%;
+  margin-top: 4rem;
+  text-align: left;
+}
+.block {
+  padding-top: 1.5rem;
+  margin-top: 2.5rem;
+  border-top: 1px solid var(--edge);
+}
+.block h3 {
+  margin: 0 0 0.5rem;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+.block.en { font-size: 0.9375rem; }
+
+/* ── 넓은 화면 ── */
+
+@media (min-width: 900px) {
+  .writing .stage {
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: 4vw;
+    min-height: 100vh;
+  }
+  .writing { --w: min(1px, calc(58vw / 880), calc(76vh / 660)); }
+  .writing .copy { flex: 0 1 22rem; }
+  .card { --u: min(1.5px, calc(44vw / 360), calc(40vh / 200)); }
+  .card .stage { padding-left: max(1.25rem, calc((100% - 76rem) / 2)); padding-right: max(1.25rem, calc((100% - 76rem) / 2)); }
+  .card-row { flex-direction: row; align-items: flex-start; gap: 4vw; }
+  .pick { flex: 1; max-width: 26rem; padding-top: 0.5rem; }
+  .cal-view { flex-direction: row; align-items: center; gap: 5vw; }
+  .cal-view .copy { flex: 0 0 20rem; }
+  .detail {
+    grid-template-columns: minmax(0, 1fr) 20rem;
+    column-gap: 3rem;
+  }
+  .detail-back { grid-column: 1; }
+}
+
+/* ── 움직이는 장면 (넓은 화면 + 동작 줄이기 꺼짐, JS가 html.motion을 붙인다) ── */
+
+.motion .opening .stage,
+.motion .writing .stage,
+.motion .card .stage {
+  position: relative;
+  height: 100vh;
+  height: 100svh;
+  min-height: 0;
+  overflow: hidden;
+}
+.motion .hero-area {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  height: auto;
+  overflow: visible;
+  pointer-events: none;
+}
+.motion .tape-wrap {
+  position: absolute;
+  inset: 0;
+  justify-content: center;
+  padding: 0 1.25rem;
+}
+.motion .slot-img { opacity: 0; }
+.motion .card .stage {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+.motion .case-block {
+  position: absolute;
+  inset: 0;
+  justify-content: center;
+  margin: 0;
+  pointer-events: none;
+}
+.motion .case-shell,
+.motion .case-front,
+.motion .case-spine,
+.motion .case-title { opacity: 0; }
+.motion .case-tape { visibility: hidden; }
+
+/* ── 동작 줄이기 ── */
+
+@media (prefers-reduced-motion: reduce) {
+  :root { transition: none; }
+  .hero img,
+  .line1 span,
+  .cue { animation: none; }
+  .reel-spin { animation: none; }
+}
+
+/* ── 처리방침: 테두리 안의 종이 ── */
+
+.top {
+  max-width: 46rem;
+  margin: 0 auto;
+  padding: 2.5rem 1.5rem 0;
+}
+.name-tag {
+  display: inline-block;
+  padding: 0.3rem 0.9rem;
+  color: var(--ink);
+  background: var(--label);
+  border-radius: 6px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.paper-page main {
+  max-width: 46rem;
+  padding-top: 1.5rem;
+}
+
+.frame {
+  padding: 10px;
+  background: rgba(243, 239, 230, 0.04);
+  border: 2px solid var(--edge);
+  border-radius: 18px;
+}
+
+.sheet {
+  padding: 3rem 3.25rem;
+  color: var(--ink);
+  background: var(--paper);
+  border-radius: 10px;
+  font-size: 1rem;
+}
+.sheet h1 {
+  margin: 0 0 0.5rem;
+  font-size: 1.75rem;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+}
+.sheet h2 { margin-top: 2.25rem; }
+.sheet ul { margin: 0 0 0.75rem; padding-left: 1.2rem; }
+.sheet li + li { margin-top: 0.3rem; }
+.sheet strong { font-weight: 600; }
+.sheet code {
+  padding: 0.1em 0.35em;
+  background: rgba(43, 39, 37, 0.07);
+  border-radius: 4px;
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 0.875em;
+  overflow-wrap: anywhere;
+}
+.sheet hr {
+  margin: 3rem 0;
+  border: 0;
+  border-top: 1px solid rgba(43, 39, 37, 0.18);
+}
+
+/* ── 좁은 화면 (처리방침) ── */
+
+@media (max-width: 540px) {
+  .paper-page main { padding-top: 2.5rem; }
+  .sheet { padding: 2rem 1.4rem; }
+}

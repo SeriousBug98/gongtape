@@ -1,3 +1,6 @@
 title: 공테이프
-description: 그날 듣던 노래가 저절로 붙는 맥 일기
+description: 노래와 일기로 오늘을 채우고, 다시 되감아 봐요
 lang: ko
+baseurl: /gongtape
+exclude:
+  - make-fonts.sh
