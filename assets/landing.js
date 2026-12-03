@@ -551,7 +551,7 @@
     // 창 크기가 바뀌면 사진이 들어갈 칸의 위치를 다시 잰다 (멈춘 자리와 재생 중인지는 그대로)
     const remeasureOpening = () => {
       const p = opening.progress();
-      const active = opening.isActive();
+      const active = !opening.paused(); // isActive()는 play() 직후 첫 틱 전에는 false라, 막 재생을 건 첫 화면을 멈춘 채로 다시 만들었다
       const back = opening.reversed();
       const scale = opening.timeScale();
       opening.revert();

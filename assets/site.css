@@ -868,7 +868,7 @@ html:not(.motion) .case-block { --u: min(1.5px, calc((100vw - 2.5rem) / 436)); }
   display: flex;
   flex: 0 1 38rem;
   width: 100%;
-  min-width: min(100%, 31rem);
+  min-width: min(100%, 28rem);
   max-width: 38rem;
   color: var(--ink);
   background: var(--label);
@@ -928,7 +928,13 @@ html:not(.motion) .case-block { --u: min(1.5px, calc((100vw - 2.5rem) / 436)); }
   .writing .zoom { --s: calc(1.9 * var(--w)); left: calc(-8 * var(--w)); } /* 확대 칸이 화면 밖으로 나가지 않게 */
   .card .stage,
   .close .stage { padding: 4rem 1.25rem; }
-  .rewind { padding: 4rem 1.25rem; }
+  .rewind { min-height: 0; padding: 4rem 1.25rem; } /* 화면 높이만큼 늘리면 앞 장면과 사이가 비어 보인다 */
+  /* 첫 사진은 화면 맨 아래까지 꽉 차게: 88%로 두면 아래에 다음 장면(테이프 윗부분)이 잘린 채 걸쳐 보인다.
+     iPhone Safari는 아래 도구 막대가 페이지 위에 떠 있고, 막대를 접은 높이(lvh)로도 맨 아래에 약 58pt가 남는다 (12/3 시뮬레이터).
+     그래서 사진은 lvh보다 4.5rem 더 길게 해 맨 아래까지 덮고, 글과 깜박이는 줄은 그만큼과 막대 높이(lvh - svh)만큼 올린다 */
+  .hero-area { height: calc(100vh + 4.5rem); height: calc(100lvh + 4.5rem); }
+  .line1 { bottom: calc(100lvh - 100svh + 4.5rem + clamp(3.5rem, 13svh, 8rem)); }
+  .cue { bottom: calc(100lvh - 100svh + 6rem); }
   .tape-wrap { padding-top: 3.5rem; }
 
   /* 속지: 등을 좁히고, 항목 이름을 내용 위로 올려 글 폭을 넓힌다 */
@@ -950,14 +956,15 @@ html:not(.motion) .case-block { --u: min(1.5px, calc((100vw - 2.5rem) / 436)); }
     gap: 4vw;
     min-height: 100vh;
   }
-  .writing { --w: min(1px, calc(58vw / 880), calc(76vh / 660)); }
+  /* 일기 창은 왼쪽 글(22rem)·간격·오른쪽 점 자리를 뺀 폭 안에 들어가게 */
+  .writing { --w: min(1px, calc(58vw / 880), calc(76vh / 660), calc((100vw - 22rem - 4vw - 4.75rem) / 880)); }
   .writing .copy { flex: 0 1 22rem; }
   .card { --u: min(1.5px, calc(44vw / 360), calc(40vh / 200)); }
   .close { --u: min(1.5px, calc(56vw / 436), calc(48vh / 250)); }
   .card .stage { padding-left: max(1.25rem, calc((100% - 76rem) / 2)); padding-right: max(1.25rem, calc((100% - 76rem) / 2)); }
   .card-row { flex-direction: row; align-items: flex-start; gap: 4vw; }
   .pick { flex: 1; max-width: 26rem; padding-top: 0.5rem; }
-  .cal-view { flex-direction: row; align-items: center; gap: 5vw; }
+  .cal-view { flex-direction: row; align-items: center; justify-content: center; gap: 5vw; }
   .cal-view .copy { flex: 0 0 20rem; }
   .detail {
     grid-template-columns: minmax(0, 1fr) 20rem;
@@ -1012,6 +1019,13 @@ html:not(.motion) .case-block { --u: min(1.5px, calc((100vw - 2.5rem) / 436)); }
   padding-bottom: 0;
 }
 .motion .rewind { padding-top: 2.5rem; padding-bottom: 2.5rem; }
+/* 달력은 화면 높이에 맞춰 줄여 한 화면에 들어오게 (7칸 × 5줄 + 요일·달 이름) */
+.motion .cal { max-width: calc(1.4 * (100vh - 14rem) + 60px); max-width: calc(1.4 * (100svh - 14rem) + 60px); }
+/* 오른쪽 점 자리는 비워 둔다 (폭이 좁은 데스크톱에서 내용이 점 아래로 들어가지 않게) */
+.motion .writing .stage,
+.motion .rewind,
+.motion .end { padding-right: 3.5rem; }
+.motion .card .stage { padding-right: max(3.5rem, calc((100% - 76rem) / 2)); }
 .motion .close .case-shell,
 .motion .close .case-front,
 .motion .close .case-spine,
