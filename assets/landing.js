@@ -18,6 +18,7 @@
   const $$ = (s, root = document) => [...root.querySelectorAll(s)];
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const weekdays = ['일', '월', '화', '수', '목', '금', '토'];
+  let startHash = location.hash; // 처음 들어온 주소의 #장면 (장면이 바뀌면 주소를 고쳐 쓰기 전에 읽어 둔다)
   gsap.registerPlugin(ScrollTrigger);
 
   // SwiftUI의 easeOut·easeIn·easeInOut과 같은 곡선 (CSS cubic-bezier)
@@ -69,6 +70,8 @@
       if (a.hash === `#${key}`) a.setAttribute('aria-current', 'step');
       else a.removeAttribute('aria-current');
     });
+    // 움직이는 화면에서는 주소도 지금 장면으로 (#end로 바로 들어올 수 있게)
+    if (goToPage) history.replaceState(null, '', key === 'opening' ? location.pathname + location.search : `#${key}`);
   };
   dots.forEach((a, i) => a.addEventListener('click', (e) => {
     e.preventDefault();
@@ -226,7 +229,7 @@
     const { motion } = context.conditions;
     document.documentElement.classList.toggle('motion', motion);
     const openingTape = $('.opening .cassette');
-    const caseTape = $('.case-tape');
+    const caseTape = $('.close .case-tape');
 
     if (!motion) {
       // 움직이지 않는 화면: 장면마다 끝 모습. 케이스는 덮은 뒤라 대표 색 바탕
@@ -250,9 +253,9 @@
     const isTall = (i) => pages[i].offsetHeight > innerHeight + 2;
     let index = 0;
     let moving = false;
-    let busyUntil = 0;
     let gesture = 0;
     let usedGesture = -1;
+    let moveGesture = -1; // 장을 넘기게 한 손짓 (도착한 뒤 남은 관성은 버린다)
     let lastWheel = 0;
     const scroller = { y: 0 };
     let scrollTween = null;
@@ -261,6 +264,8 @@
       if (i < 0 || i >= pages.length) return;
       index = i;
       moving = true;
+      moveGesture = gesture;
+      observer.enable(); // 넘어가는 동안 바퀴가 스크롤을 흔들지 않게
       // 위로 돌아갈 때 화면보다 긴 장면은 그 끝에 선다
       const target = isTall(i) && pageTop(i) < scrollY ? pageTop(i) + pages[i].offsetHeight - innerHeight : pageTop(i);
       scroller.y = scrollY;
@@ -272,7 +277,10 @@
         onUpdate: () => window.scrollTo(0, scroller.y),
         onComplete: () => {
           moving = false;
+          moveGesture = gesture; // 넘어가는 동안 시작한 손짓의 관성도 버린다
           if (isTall(i)) observer.disable(); else observer.enable();
+          // 점으로 첫 화면을 떠났으면 돌아올 때 테이프가 보이게
+          if (i !== 0 && openingStep === 0) { opening.pause().progress(1); openingStep = 1; }
         },
       });
     };
@@ -280,21 +288,27 @@
       if (gesture === usedGesture) return; // 같은 손짓이 이어지는 중
       usedGesture = gesture;
       if (moving) return;
-      if (dir > 0 && performance.now() < busyUntil) { fastForward(); return; } // 연출 중: 끝 모습까지 빨리 감기
+      if (dir > 0 && playingNow()) { fastForward(); return; } // 연출 중: 끝 모습까지 빨리 감기
       if (index === 0 && dir > 0 && openingStep === 0) { playOpening(); return; }
       if (index === 0 && dir < 0 && openingStep === 1) { rewindOpening(); return; }
       goTo(index + dir);
     };
 
     // 지금 장면의 연출을 남은 시간과 상관없이 0.5초 안에 끝낸다 (테이프 빨리 감기)
-    const fastForward = () => {
-      const t = index === 0 ? opening : running[scene];
-      const left = (busyUntil - performance.now()) / 1000;
-      if (!t || left <= 0.5) return;
-      t.timeScale(t.timeScale() * (left / 0.5));
-      busyUntil = performance.now() + 500;
+    // 연출 중인가: 지금 장의 타임라인이 앞으로 재생되고 있으면 (되감는 중은 아님)
+    const playingNow = () => {
+      const t = index === 0 ? opening : running[pages[index].id];
+      return t && t.isActive() && !t.reversed() ? t : null;
     };
-    const countWheel = () => {
+    const fastForward = () => {
+      const t = playingNow();
+      if (!t) return;
+      const left = (t.duration() - t.time()) / t.timeScale();
+      if (left > 0.5) t.timeScale(t.timeScale() * (left / 0.5));
+    };
+    // Ctrl+바퀴는 핀치·확대라 넘기기에 쓰지 않는다
+    const countWheel = (e) => {
+      if (e.ctrlKey) return;
       const now = performance.now();
       if (now - lastWheel > 200) gesture++;
       lastWheel = now;
@@ -302,7 +316,8 @@
     const countTouch = () => { gesture++; };
     // 화면보다 긴 장면 안: 평소처럼 스크롤하되 장면 끝에서 멈추고, 끝에서 새로 쓸면 앞뒤 장으로
     const freeWheel = (e) => {
-      if (moving || !isTall(index)) return;
+      if (e.ctrlKey || moving || !isTall(index)) return;
+      if (gesture === moveGesture) { e.preventDefault(); return; } // 넘기게 한 손짓의 관성은 장면 안을 스크롤하지 않는다
       const top = pageTop(index);
       const bottom = top + pages[index].offsetHeight - innerHeight;
       const dy = e.deltaY * (e.deltaMode === 1 ? 16 : 1);
@@ -314,17 +329,30 @@
       if (gesture === usedGesture) return; // 끝까지 온 손짓은 여기서 멈춘다
       if (dy > 0 && index >= pages.length - 1) return;
       usedGesture = gesture;
-      observer.enable();
       goTo(index + (dy < 0 ? -1 : 1));
     };
     const onKey = (e) => {
-      const down = ['ArrowDown', 'PageDown', ' '].includes(e.key);
-      const up = ['ArrowUp', 'PageUp'].includes(e.key);
-      if ((!down && !up) || isTall(index)) return;
-      if (e.key === ' ' && e.target.closest('button, a')) return;
+      const k = e.key;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (k === 'Home' || k === 'End') { e.preventDefault(); goToPage(k === 'Home' ? 0 : dots.length - 1); return; }
+      const down = k === 'ArrowDown' || k === 'PageDown' || (k === ' ' && !e.shiftKey);
+      const up = k === 'ArrowUp' || k === 'PageUp' || (k === ' ' && e.shiftKey);
+      if (!down && !up) return;
+      if (k === ' ' && e.target.closest('button')) return;
       e.preventDefault();
       if (moving) return;
-      if (down && performance.now() < busyUntil) { fastForward(); return; }
+      if (isTall(index)) {
+        // 긴 장면 안: 장면 끝까지만 스크롤하고, 끝에서 다시 누르면 앞뒤 장으로
+        const top = pageTop(index);
+        const bottom = top + pages[index].offsetHeight - innerHeight;
+        const edge = down ? bottom : top;
+        if (Math.abs(scrollY - edge) > 1) {
+          const amount = k.startsWith('Arrow') ? 80 : innerHeight * 0.85;
+          window.scrollTo({ top: Math.min(bottom, Math.max(top, scrollY + (down ? amount : -amount))), behavior: 'smooth' });
+        } else if (!(down && index >= pages.length - 1)) goTo(index + (down ? 1 : -1));
+        return;
+      }
+      if (down && playingNow()) { fastForward(); return; }
       if (index === 0 && down && openingStep === 0) { playOpening(); return; }
       if (index === 0 && up && openingStep === 1) { rewindOpening(); return; }
       goTo(index + (down ? 1 : -1));
@@ -339,36 +367,52 @@
       wheelSpeed: -1,
       tolerance: 10,
       preventDefault: true,
+      ignoreCheck: (e) => e.ctrlKey,
       onDown: () => step(-1),
       onUp: () => step(1),
     });
     // 점은 연출을 기다리지 않는다. 점 1·2는 첫 화면의 두 걸음, 그다음부터 장면 하나씩
     goToPage = (d) => {
-      busyUntil = 0;
       if (d > 1) { goTo(d - 1); return; }
       if (index !== 0) {
-        opening.progress(d);
+        opening.pause().progress(d);
         openingStep = d;
+        markDots();
         goTo(0);
       } else if (d === 1 && openingStep === 0) playOpening();
       else if (d === 0 && openingStep === 1) rewindOpening();
     };
     // 스크롤 막대를 끌거나 Tab으로 옮겨 갔을 때도 지금 장을 맞춘다
     onSceneEnter = (name) => {
-      if (moving) return;
+      if (moving || ScrollTrigger.isRefreshing) return; // 높이를 다시 재는 중에는 옛 위치로 장을 바꾸지 않는다 (realign이 맞춘다)
       index = pages.indexOf($(`.${name}`));
       if (isTall(index)) observer.disable(); else observer.enable();
     };
     history.scrollRestoration = 'manual';
     window.scrollTo(0, 0);
 
-    // 장면에 들어올 때마다 이전 재생을 되돌리고(revert) 새로 만들어 처음부터 재생한다. 끝날 때까지 아래로 못 간다
+    /* 장면마다: 화면에 보이기 시작할 때 이전 재생을 되돌리고(revert) 처음 모습으로 새로 만들어 두고,
+       반쯤 들어왔을 때 처음부터 재생한다 (들어오는 동안 끝 모습이 보였다가 튀지 않게). 끝날 때까지 아래로 못 간다 */
     const running = {};
-    const replay = (name, build) => {
+    const builders = {};
+    const prepare = (name) => {
       if (running[name]) running[name].revert();
-      const t = build();
-      running[name] = t;
-      busyUntil = performance.now() + (t.delay() + t.duration()) * 1000;
+      running[name] = builders[name]().pause(0);
+    };
+    const play = (name) => {
+      if (!running[name] || running[name].progress() > 0) prepare(name);
+      running[name].play(0);
+    };
+    const watchPlay = (name, build) => {
+      builders[name] = build;
+      ScrollTrigger.create({
+        trigger: `.${name}`,
+        start: 'top bottom',
+        end: 'bottom top',
+        // 위로 크게 뛰면 '반쯤'이 먼저 켜져 이미 재생 중일 수 있다: 그때는 다시 만들지 않는다
+        onToggle: (self) => { if (self.isActive && scene !== name) prepare(name); },
+      });
+      watchScene(name, () => play(name));
     };
 
     /* 1·2: 아래로 쓸면 같은 화면에서 첫 한 줄이 흐려지고, 사진이 작아져 라벨의 커버 칸에 들어간다 → 곡 이름 → 그날이 돌아와요.
@@ -405,7 +449,6 @@
     const playOpening = () => {
       openingStep = 1;
       markDots();
-      busyUntil = performance.now() + (1 - opening.progress()) * opening.duration() * 1000;
       opening.timeScale(1).play();
     };
     const rewindOpening = () => {
@@ -424,7 +467,17 @@
       opening.progress(p).timeScale(scale);
       if (active) { if (back) opening.reverse(); else opening.play(); }
     };
-    ScrollTrigger.addEventListener('refresh', remeasureOpening);
+    // 장면 높이나 창 크기가 바뀌면(일기 열기·닫기, 창 크기, 전체 화면) 지금 장에 다시 맞춘다
+    const realign = () => {
+      if (moving) return;
+      const top = pageTop(index);
+      const bottom = top + Math.max(0, pages[index].offsetHeight - innerHeight);
+      const y = Math.min(bottom, Math.max(top, scrollY));
+      if (Math.abs(y - scrollY) > 1) window.scrollTo(0, y);
+      if (isTall(index)) observer.disable(); else observer.enable();
+    };
+    const onRefresh = () => { remeasureOpening(); realign(); };
+    ScrollTrigger.addEventListener('refresh', onRefresh);
 
     /* 3: 5초 동안 글이 적히고, 곡이 바뀌면 노래 자리에 새 커버가 들어온다 (0.8초, 앱과 같음).
           쉬는 시간도 타임라인 안에 둔다 (delay는 빨리 감기에 같이 빨라지지 않아서) */
@@ -445,7 +498,7 @@
 
     /* 5: 앱의 덮기 순서 (앱의 초 = 타임라인의 초). 0.8초 쉬었다가 되감기 → 1.5초 대표 색 → 2.2초 케이스 윤곽 35%
           → 2.7~3.7초 테이프가 케이스 가운데에서 제자리로 → 닫힘 */
-    const caseEl = $('.case');
+    const caseEl = $('.close .case');
     const unit = () => caseEl.getBoundingClientRect().width / 436;
     const buildClose = () => {
       if (!picked) pick('c01', false); // 점을 눌러 바로 왔을 때도 라벨이 비지 않게
@@ -464,10 +517,10 @@
         .fromTo(caseTape, { x: () => -24 * unit() }, { x: 0, duration: 1, ease: ease.inOut }, D + 2.7)
         .fromTo($$('.reel-wind', caseTape), { rotation: 0 }, { rotation: 720, duration: 1.2, ease: ease.out }, D)
         .fromTo('.close-ground', { opacity: 0 }, { opacity: 1, duration: 0.6, ease: ease.inOut }, D + 1.5)
-        .fromTo('.case-shell', { opacity: 0 }, { opacity: 0.35, duration: 0.5, ease: ease.in }, D + 2.2)
-        .to('.case-shell', { opacity: 1, '--case-edge': 0.75, duration: 0.25, ease: ease.out }, D + 3.7)
-        .to(['.case-spine', '.case-front'], { opacity: 1, duration: 0.25, ease: ease.out }, D + 3.7)
-        .to('.case-shell', { '--case-edge': 0.45, duration: 0.4, ease: ease.out }, D + 3.95)
+        .fromTo('.close .case-shell', { opacity: 0 }, { opacity: 0.35, duration: 0.5, ease: ease.in }, D + 2.2)
+        .to('.close .case-shell', { opacity: 1, '--case-edge': 0.75, duration: 0.25, ease: ease.out }, D + 3.7)
+        .to(['.close .case-spine', '.close .case-front'], { opacity: 1, duration: 0.25, ease: ease.out }, D + 3.7)
+        .to('.close .case-shell', { '--case-edge': 0.45, duration: 0.4, ease: ease.out }, D + 3.95)
         .to('.case-title', { opacity: 1, duration: 0.5, ease: ease.out }, D + 4.1);
       return tl;
     };
@@ -476,17 +529,25 @@
     const buildCalendar = () => gsap.timeline().from('.day', { opacity: 0, duration: 0.4, stagger: 0.025, ease: ease.out }, 0.2);
 
     watchScene('opening');
-    watchScene('writing', () => replay('writing', buildWriting));
-    watchScene('card', () => replay('card', buildCard));
-    watchScene('close', () => replay('close', buildClose));
-    watchScene('rewind', () => replay('rewind', buildCalendar));
-    watchScene('end');
+    watchPlay('writing', buildWriting);
+    watchPlay('card', buildCard);
+    watchPlay('close', buildClose);
+    watchPlay('rewind', buildCalendar);
+    /* 7: 속지가 케이스 쪽에서 꺼내져 펼쳐진다 (한 번, 0.7초) */
+    const buildEnd = () => gsap.timeline()
+      .fromTo('.jcard', { x: -40, opacity: 0 }, { x: 0, opacity: 1, duration: 0.7, ease: ease.out }, 0.3);
+    watchPlay('end', buildEnd);
+
+    // #장면 주소로 들어왔으면 그 장으로
+    const start = dots.findIndex((a) => a.hash === startHash);
+    startHash = ''; // 처음 한 번만 (창을 좁혔다 넓혀도 옛 주소로 돌아가지 않게)
+    if (start > 0) goToPage(start);
 
     return () => {
       Object.values(running).forEach((t) => t.revert());
       opening.revert();
       openingStep = 0;
-      ScrollTrigger.removeEventListener('refresh', remeasureOpening);
+      ScrollTrigger.removeEventListener('refresh', onRefresh);
       if (scrollTween) scrollTween.kill();
       observer.kill();
       window.removeEventListener('wheel', countWheel, { capture: true });

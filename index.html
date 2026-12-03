@@ -13,15 +13,6 @@ landing: true
 
 <div class="ground" aria-hidden="true"></div>
 
-<nav class="dots" aria-label="장면">
-  <a href="#opening" aria-label="그날의 장면"></a>
-  <a href="#tape" aria-label="그날이 돌아와요"></a>
-  <a href="#writing" aria-label="쓰는 동안"></a>
-  <a href="#card" aria-label="오늘의 노래"></a>
-  <a href="#close" aria-label="덮기"></a>
-  <a href="#rewind" aria-label="되감는 날"></a>
-  <a href="#end" aria-label="문의와 안내"></a>
-</nav>
 
 <svg width="0" height="0" class="defs" aria-hidden="true">
   <symbol id="reel" viewBox="0 0 34 34">
@@ -41,7 +32,7 @@ landing: true
       <div class="hero">
         <picture>
           <source media="(orientation: portrait)" srcset="{{ '/assets/img/hero-tall.jpg' | relative_url }}">
-          <img src="{{ '/assets/img/hero-wide.jpg' | relative_url }}" alt="" width="2000" height="1250">
+          <img src="{{ '/assets/img/hero-wide.jpg' | relative_url }}" alt="" fetchpriority="high" width="2000" height="1250">
         </picture>
         <div class="hero-shade"></div>
       </div>
@@ -216,41 +207,56 @@ landing: true
   </div>
 </section>
 
-<!-- 7 끝: 지원 페이지 -->
+<!-- 7 끝: 지원 페이지. 빈 테이프가 든 새 케이스와, 그 케이스에서 꺼내 펼친 속지(J카드). 안내는 속지에 인쇄한 것처럼 -->
 <section class="scene end" id="end" aria-labelledby="end-title">
-  <div class="cassette end-tape" aria-hidden="true">
-    <div class="label">
-      <div class="end-name">공테이프</div>
-      <div class="label-window">
-        <span class="reel"><span class="reel-wind"><svg class="reel-spin"><use href="#reel"/></svg></span></span>
-        <span class="reel"><span class="reel-wind"><svg class="reel-spin"><use href="#reel"/></svg></span></span>
+  <div class="end-row">
+    <div class="case end-case" aria-hidden="true">
+      <div class="case-shell"><i class="case-inner"></i><i class="case-spine"></i></div>
+      <div class="cassette case-tape">
+        <div class="label">
+          <div class="end-lines"><i></i><i></i></div>
+          <div class="label-window">
+            <span class="reel"><span class="reel-wind"><svg class="reel-spin"><use href="#reel"/></svg></span></span>
+            <span class="reel"><span class="reel-wind"><svg class="reel-spin"><use href="#reel"/></svg></span></span>
+          </div>
+        </div>
+      </div>
+      <i class="case-front"></i>
+    </div>
+    <div class="jcard">
+      <div class="jcard-spine" aria-hidden="true">공테이프</div>
+      <div class="jcard-face">
+        <h2 id="end-title" class="end-sub">노래와 일기로 오늘을 채우고,<br>다시 되감아 봐요</h2>
+        <p class="facts">맥 앱스토어에 올릴 준비를 하고 있어요. macOS 14 이상에서, 이 맥의 Spotify 앱과 함께 써요. Spotify가 없어도 일기는 쓸 수 있어요.</p>
+        <dl class="jcard-info">
+          <div>
+            <dt>문의</dt>
+            <dd>쓰다가 막히거나 고쳤으면 하는 점이 있으면 메일로 알려 주세요.<br><a href="mailto:gongtape.app@gmail.com">gongtape.app@gmail.com</a></dd>
+          </div>
+          <div>
+            <dt>개인정보</dt>
+            <dd>공테이프는 사용자의 정보를 모으지 않아요. 일기는 사용자의 맥에만 저장돼요.<br><a href="{{ '/privacy/' | relative_url }}">개인정보 처리방침</a></dd>
+          </div>
+          <div class="en" lang="en">
+            <dt>Gongtape</dt>
+            <dd>A Mac diary that keeps the song you were listening to. Write while playing music on Spotify, and the song stays with that day's entry.<br>Support: <a href="mailto:gongtape.app@gmail.com">gongtape.app@gmail.com</a> <a href="{{ '/privacy/#gongtape-privacy-policy' | relative_url }}">Privacy Policy</a></dd>
+          </div>
+        </dl>
       </div>
     </div>
   </div>
-  <h2 id="end-title" class="end-sub">노래와 일기로 오늘을 채우고,<br>다시 되감아 봐요</h2>
-  <ul class="facts">
-    <li>맥 앱스토어에 올릴 준비를 하고 있어요.</li>
-    <li>macOS 14 이상에서, 이 맥의 Spotify 앱과 함께 써요. Spotify가 없어도 일기는 쓸 수 있어요.</li>
-  </ul>
-  <div class="blocks">
-    <section class="block">
-      <h3>문의</h3>
-      <p>쓰다가 막히거나 고쳤으면 하는 점이 있으면 메일로 알려 주세요.</p>
-      <p><a href="mailto:gongtape.app@gmail.com">gongtape.app@gmail.com</a></p>
-    </section>
-    <section class="block">
-      <h3>개인정보</h3>
-      <p>공테이프는 사용자의 정보를 모으지 않아요. 일기는 사용자의 맥에만 저장돼요.</p>
-      <p><a href="{{ '/privacy/' | relative_url }}">개인정보 처리방침</a></p>
-    </section>
-    <section class="block en" lang="en">
-      <h3>Gongtape</h3>
-      <p>A Mac diary that keeps the song you were listening to. Write while playing music on Spotify, and the song stays with that day's entry.</p>
-      <p>Support: <a href="mailto:gongtape.app@gmail.com">gongtape.app@gmail.com</a><br>
-      <a href="{{ '/privacy/#gongtape-privacy-policy' | relative_url }}">Privacy Policy</a></p>
-    </section>
-  </div>
 </section>
+
+<!-- 장면 점: 화면 오른쪽에 고정. Tab 순서는 본문 다음 -->
+<nav class="dots" aria-label="장면">
+  <a href="#opening" aria-label="그날의 장면"></a>
+  <a href="#tape" aria-label="그날이 돌아와요"></a>
+  <a href="#writing" aria-label="쓰는 동안"></a>
+  <a href="#card" aria-label="오늘의 노래"></a>
+  <a href="#close" aria-label="덮기"></a>
+  <a href="#rewind" aria-label="되감는 날"></a>
+  <a href="#end" aria-label="문의와 안내"></a>
+</nav>
 
 <script type="application/json" id="data">
 {
