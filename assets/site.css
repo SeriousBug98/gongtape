@@ -496,12 +496,19 @@ p { margin: 0 0 0.75rem; }
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2), 0 calc(24 * var(--w)) calc(60 * var(--w)) rgba(0, 0, 0, 0.5);
 }
 
-/* ── 4 오늘의 노래 → 5 덮기 ── */
+/* ── 4 오늘의 노래 · 5 덮기 ── */
 
 .card {
   --u: min(1.5px, calc((100vw - 2.5rem) / 360));
 }
 .card .stage {
+  position: relative;
+  padding: 5rem 1.25rem;
+}
+.close {
+  --u: min(1.5px, calc((100vw - 2.5rem) / 436));
+}
+.close .stage {
   position: relative;
   padding: 5rem 1.25rem;
 }
@@ -580,11 +587,11 @@ p { margin: 0 0 0.75rem; }
    움직이지 않는 화면에서는 케이스가 화면 폭에 맞게 따로 줄어든다 (움직일 때는 테이프와 같은 크기여야 한다) */
 html:not(.motion) .case-block { --u: min(1.5px, calc((100vw - 2.5rem) / 436)); }
 .case-block {
+  position: relative; /* 대표 색 판(.close-ground) 위에 오게 */
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 2.5rem;
-  margin-top: 5rem;
   text-align: center;
 }
 .case {
@@ -883,6 +890,7 @@ html:not(.motion) .case-block { --u: min(1.5px, calc((100vw - 2.5rem) / 436)); }
   .writing { --w: min(1px, calc(58vw / 880), calc(76vh / 660)); }
   .writing .copy { flex: 0 1 22rem; }
   .card { --u: min(1.5px, calc(44vw / 360), calc(40vh / 200)); }
+  .close { --u: min(1.5px, calc(56vw / 436), calc(48vh / 250)); }
   .card .stage { padding-left: max(1.25rem, calc((100% - 76rem) / 2)); padding-right: max(1.25rem, calc((100% - 76rem) / 2)); }
   .card-row { flex-direction: row; align-items: flex-start; gap: 4vw; }
   .pick { flex: 1; max-width: 26rem; padding-top: 0.5rem; }
@@ -897,9 +905,12 @@ html:not(.motion) .case-block { --u: min(1.5px, calc((100vw - 2.5rem) / 436)); }
 
 /* ── 움직이는 장면 (넓은 화면 + 동작 줄이기 꺼짐, JS가 html.motion을 붙인다) ── */
 
+/* 장면 하나 = 화면 하나. 넘기기는 JS가 맡는다 (한 번 쓸면 한 장, 연출이 끝나야 다음 장).
+   화면보다 긴 장면(끝 장면, 낮은 화면의 달력)은 그 안에서 평소처럼 스크롤된다 */
 .motion .opening .stage,
 .motion .writing .stage,
-.motion .card .stage {
+.motion .card .stage,
+.motion .close .stage {
   position: relative;
   height: 100vh;
   height: 100svh;
@@ -928,18 +939,47 @@ html:not(.motion) .case-block { --u: min(1.5px, calc((100vw - 2.5rem) / 436)); }
   padding-top: 0;
   padding-bottom: 0;
 }
-.motion .case-block {
-  position: absolute;
-  inset: 0;
+.motion .close .stage {
+  display: flex;
+  align-items: center;
   justify-content: center;
-  margin: 0;
-  pointer-events: none;
+  padding-top: 0;
+  padding-bottom: 0;
 }
+.motion .rewind { padding-top: 2.5rem; padding-bottom: 2.5rem; }
 .motion .case-shell,
 .motion .case-front,
 .motion .case-spine,
 .motion .case-title { opacity: 0; }
-.motion .case-tape { visibility: hidden; }
+
+/* 오른쪽 점: 지금 보는 장면. 누르면 그 장면으로 */
+.dots { display: none; }
+.motion .dots {
+  position: fixed;
+  top: 50%;
+  right: 1.25rem;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  transform: translateY(-50%);
+}
+.dots a {
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+}
+.dots a::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  background: var(--text);
+  border-radius: 50%;
+  opacity: 0.35;
+  transition: opacity 0.3s, transform 0.3s var(--ease-out);
+}
+.dots a:hover::before { opacity: 0.7; }
+.dots a[aria-current]::before { opacity: 1; transform: scale(1.35); }
 
 /* ── 동작 줄이기 ── */
 

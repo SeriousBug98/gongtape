@@ -8,9 +8,20 @@ landing: true
 
 <!-- 랜딩 페이지 (12/2). 장면 구성은 Design 캔버스 "공테이프 랜딩 페이지 장면 구성".
      움직임과 모양은 앱 코드 그대로 옮긴다 (릴 ReelShape, 커버 들어옴 SongSpotView, 라벨 적힘 CassetteView, 덮기 CardView).
-     움직이는 장면은 넓은 화면 + 동작 줄이기 꺼짐일 때만. 아니면 각 장면의 끝 모습을 차례로 보여 준다. -->
+     움직이는 장면은 넓은 화면 + 동작 줄이기 꺼짐일 때만. 아니면 각 장면의 끝 모습을 차례로 보여 준다.
+     12/3: 장면 하나 = 화면 하나. 스크롤은 장면에 딱 맞게 서고, 장면에 들어오면 앱의 시간대로 저절로 재생된다 (스크롤 세기와 상관없게). -->
 
 <div class="ground" aria-hidden="true"></div>
+
+<nav class="dots" aria-label="장면">
+  <a href="#opening" aria-label="그날의 장면"></a>
+  <a href="#tape" aria-label="그날이 돌아와요"></a>
+  <a href="#writing" aria-label="쓰는 동안"></a>
+  <a href="#card" aria-label="오늘의 노래"></a>
+  <a href="#close" aria-label="덮기"></a>
+  <a href="#rewind" aria-label="되감는 날"></a>
+  <a href="#end" aria-label="문의와 안내"></a>
+</nav>
 
 <svg width="0" height="0" class="defs" aria-hidden="true">
   <symbol id="reel" viewBox="0 0 34 34">
@@ -22,8 +33,8 @@ landing: true
   </symbol>
 </svg>
 
-<!-- 1·2 그날의 장면 → 사진이 커버가 되어 테이프로 -->
-<section class="scene opening" data-ground="c01">
+<!-- 1·2 그날의 장면 → 아래로 쓸면 같은 화면에서 사진이 작아져 라벨의 커버 칸에 들어간다 -->
+<section class="scene opening" id="opening">
   <div class="stage">
     <h1 class="sr-only">그날 듣던 노래를 다시 틀면 그날이 돌아와요. 공테이프</h1>
     <div class="hero-area" aria-hidden="true">
@@ -37,7 +48,7 @@ landing: true
       <p class="line1"><span>그날 듣던 노래를 다시 틀면</span></p>
       <div class="cue-wrap"><div class="cue"></div></div>
     </div>
-    <div class="tape-wrap">
+    <div class="tape-wrap" id="tape">
       <div class="cassette is-playing" role="img" aria-label="12월 1일 화요일의 테이프. 라벨에 붉은 해, 저녁 상영회가 적혀 있다">
         <div class="label">
           <div class="label-top">
@@ -60,7 +71,7 @@ landing: true
 </section>
 
 <!-- 3 쓰는 동안 -->
-<section class="scene writing" data-ground="song" aria-labelledby="writing-title">
+<section class="scene writing" id="writing" aria-labelledby="writing-title">
   <div class="stage">
     <div class="copy">
       <h2 id="writing-title">쓰는 동안 듣던 노래가 저절로 붙어요</h2>
@@ -97,10 +108,9 @@ landing: true
   </div>
 </section>
 
-<!-- 4 오늘의 노래 → 5 덮기 -->
-<section class="scene card" data-ground="picked" aria-labelledby="card-title">
+<!-- 4 오늘의 노래 -->
+<section class="scene card" id="card" aria-labelledby="card-title">
   <div class="stage">
-    <div class="close-ground" aria-hidden="true"></div>
     <h2 id="card-title" class="card-title">다 쓰면 오늘의 노래를 골라 라벨에 적어요</h2>
     <div class="card-row">
       <div class="card-left">
@@ -131,10 +141,17 @@ landing: true
         </ul>
       </div>
     </div>
+  </div>
+</section>
+
+<!-- 5 덮기: 들어오면 앱의 덮기 순서대로 테이프가 케이스에 담긴다 (CardView) -->
+<section class="scene close" id="close" aria-labelledby="close-title">
+  <div class="stage">
+    <div class="close-ground" aria-hidden="true"></div>
     <div class="case-block">
       <div class="case" role="img" aria-label="케이스에 담긴 12월 1일의 테이프">
         <div class="case-shell"><i class="case-inner"></i><i class="case-spine"></i></div>
-        <!-- 움직이지 않는 화면에서만 보이는 케이스 속 테이프. 움직이는 화면에서는 위의 테이프가 미끄러져 들어온다 -->
+        <!-- 움직이는 화면에서는 케이스 가운데에서 시작해 제자리(62·25pt)로 미끄러져 들어간다 -->
         <div class="cassette case-tape">
           <div class="label">
             <div class="label-top">
@@ -152,13 +169,13 @@ landing: true
         </div>
         <i class="case-front"></i>
       </div>
-      <h2 class="case-title">덮으면 오늘이 케이스 안에 담겨요</h2>
+      <h2 id="close-title" class="case-title">덮으면 오늘이 케이스 안에 담겨요</h2>
     </div>
   </div>
 </section>
 
 <!-- 6 되감는 날 -->
-<section class="scene rewind" data-ground="day" aria-labelledby="rewind-title">
+<section class="scene rewind" id="rewind" aria-labelledby="rewind-title">
   <div class="cal-view">
     <div class="copy">
       <h2 id="rewind-title">언젠가, 커버를 눌러 되감아요</h2>
@@ -200,7 +217,7 @@ landing: true
 </section>
 
 <!-- 7 끝: 지원 페이지 -->
-<section class="scene end" data-ground="base" aria-labelledby="end-title">
+<section class="scene end" id="end" aria-labelledby="end-title">
   <div class="cassette end-tape" aria-hidden="true">
     <div class="label">
       <div class="end-name">공테이프</div>

@@ -5,7 +5,11 @@
    - 오늘의 노래를 고르면: 라벨에 곡 이름이 왼쪽부터 1초에 걸쳐 적힌다 (CassetteView)
    - 바탕: 곡 색으로 2.5초 (CSS의 --ground)
    - 덮기: 되감기 → 1.5초에 글이 흐려지고 대표 색 → 2.2초에 케이스 윤곽 35% → 2.7~3.7초 테이프가 케이스로 → 닫힘 (CardView)
-   움직이는 장면은 넓은 화면 + 동작 줄이기 꺼짐일 때만. 아니면 각 장면의 끝 모습. */
+   움직이는 장면은 넓은 화면 + 동작 줄이기 꺼짐일 때만. 아니면 각 장면의 끝 모습.
+   12/3: 스크롤 위치가 아니라 시간으로 재생한다. 장면에 들어올 때마다 처음부터 (스크롤 세기에 따라 연출이 달라지지 않게).
+   앱에 없는 시간은 페이지에서 정했다: 사진이 라벨로 약 3.2초, 글 적히기 5초.
+   첫 화면은 두 걸음: 아래로 쓸면 같은 화면에서 사진이 테이프로 들어가고, 위로 쓸면 거꾸로 감긴다.
+   넘기기: 한 번 쓸면 세기와 상관없이 한 장. 연출 중에 아래로 쓸면 0.5초 안에 끝 모습까지 빨리 감고, 다음 손짓에 다음 장으로 (위로는 언제든). */
 (() => {
   const data = JSON.parse(document.getElementById('data').textContent);
   const songs = data.songs;
@@ -14,6 +18,7 @@
   const $$ = (s, root = document) => [...root.querySelectorAll(s)];
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const weekdays = ['일', '월', '화', '수', '목', '금', '토'];
+  gsap.registerPlugin(ScrollTrigger);
 
   // SwiftUI의 easeOut·easeIn·easeInOut과 같은 곡선 (CSS cubic-bezier)
   function bezier(x1, y1, x2, y2) {
@@ -45,20 +50,43 @@
   const groundFor = {
     opening: () => songs.c01[2],
     writing: () => songs[current][2],
-    card: () => (closed ? data.base : picked ? songs[picked][2] : songs.c01[2]),
+    card: () => (picked ? songs[picked][2] : songs.c01[2]),
+    close: () => (closed ? data.base : picked ? songs[picked][2] : songs.c01[2]),
     rewind: () => openColor || data.base,
     end: () => data.base,
   };
   const setGround = () => document.documentElement.style.setProperty('--ground', groundFor[scene]());
   setGround();
 
-  function watchGround(section, name) {
+  // 지금 장면: 바탕색, 오른쪽 점, 그 장면의 재생
+  let goToPage = null;   // 움직이는 화면에서 넘기기를 맡는 함수
+  let onSceneEnter = null;
+  let openingStep = 0;   // 첫 화면: 0 = 사진, 1 = 테이프
+  const dots = $$('.dots a');
+  const markDots = () => {
+    const key = scene === 'opening' && openingStep ? 'tape' : scene;
+    dots.forEach((a) => {
+      if (a.hash === `#${key}`) a.setAttribute('aria-current', 'step');
+      else a.removeAttribute('aria-current');
+    });
+  };
+  dots.forEach((a, i) => a.addEventListener('click', (e) => {
+    e.preventDefault();
+    if (goToPage) goToPage(i);
+    else $(a.hash).scrollIntoView();
+  }));
+  function watchScene(name, onEnter) {
     ScrollTrigger.create({
-      trigger: section,
+      trigger: `.${name}`,
       start: 'top 50%',
       end: 'bottom 50%',
       onToggle: (self) => {
-        if (self.isActive) { scene = name; setGround(); }
+        if (!self.isActive) return;
+        scene = name;
+        setGround();
+        markDots();
+        if (onSceneEnter) onSceneEnter(name);
+        if (onEnter) onEnter();
       },
     });
   }
@@ -122,16 +150,8 @@
     if (animate && !reduce.matches) {
       $('.js-write').animate([{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)' }], { duration: 1000, easing: 'linear' });
     }
-    if (scene === 'card') setGround();
+    if (scene === 'card' || scene === 'close') setGround();
   }
-
-  // 장면에 오면 그날의 마지막 곡이 저절로 골라져 적힌다
-  ScrollTrigger.create({
-    trigger: '.card',
-    start: 'top 35%',
-    once: true,
-    onEnter: () => { if (!picked) pick('c01', true); },
-  });
 
   /* ── 6 되감는 날: 달력과 일기 보기 ── */
 
@@ -197,7 +217,6 @@
 
   /* ── 장면별 움직임 ── */
 
-  gsap.registerPlugin(ScrollTrigger);
   const mm = gsap.matchMedia();
 
   mm.add({
@@ -207,28 +226,153 @@
     const { motion } = context.conditions;
     document.documentElement.classList.toggle('motion', motion);
     const openingTape = $('.opening .cassette');
-    const cardTape = $('.card-tape');
+    const caseTape = $('.case-tape');
 
     if (!motion) {
-      // 움직이지 않는 화면: 장면마다 끝 모습
+      // 움직이지 않는 화면: 장면마다 끝 모습. 케이스는 덮은 뒤라 대표 색 바탕
       openingTape.classList.add('is-playing');
       writeTo(fullText.length, false);
-      ['opening', 'writing', 'card', 'rewind', 'end'].forEach((name) => watchGround($(`.${name}`), name));
-      // 케이스는 덮은 뒤라 대표 색 바탕 (움직이는 화면에서는 덮기 타임라인이 맡는다)
+      closed = true;
+      ['opening', 'writing', 'card', 'close', 'rewind', 'end'].forEach((name) => watchScene(name));
       ScrollTrigger.create({
-        trigger: '.case-block',
-        start: 'top 50%',
-        end: 'bottom 50%',
-        onToggle: (self) => {
-          if (self.isActive) closed = true;
-          else if (self.direction < 0) closed = false;
-          if (scene === 'card') setGround();
-        },
+        trigger: '.card',
+        start: 'top 35%',
+        once: true,
+        onEnter: () => { if (!picked) pick('c01', true); },
       });
-      return () => {};
+      return () => { closed = false; };
     }
 
-    /* 1·2: 사진이 작아져 라벨의 커버 칸에 들어간다 */
+    /* 넘기기: 한 번 쓸면 세기와 상관없이 한 장. 연출 중에 아래로 쓸면 빨리 감기 (위로는 언제든).
+       같은 손짓(바퀴 신호 사이가 0.2초 안쪽, 트랙패드 관성 포함)으로는 한 번만 넘긴다 */
+    const pages = $$('.scene');
+    const pageTop = (i) => pages[i].getBoundingClientRect().top + scrollY;
+    const isTall = (i) => pages[i].offsetHeight > innerHeight + 2;
+    let index = 0;
+    let moving = false;
+    let busyUntil = 0;
+    let gesture = 0;
+    let usedGesture = -1;
+    let lastWheel = 0;
+    const scroller = { y: 0 };
+    let scrollTween = null;
+
+    const goTo = (i) => {
+      if (i < 0 || i >= pages.length) return;
+      index = i;
+      moving = true;
+      // 위로 돌아갈 때 화면보다 긴 장면은 그 끝에 선다
+      const target = isTall(i) && pageTop(i) < scrollY ? pageTop(i) + pages[i].offsetHeight - innerHeight : pageTop(i);
+      scroller.y = scrollY;
+      if (scrollTween) scrollTween.kill();
+      scrollTween = gsap.to(scroller, {
+        y: target,
+        duration: 0.9,
+        ease: 'power2.inOut',
+        onUpdate: () => window.scrollTo(0, scroller.y),
+        onComplete: () => {
+          moving = false;
+          if (isTall(i)) observer.disable(); else observer.enable();
+        },
+      });
+    };
+    const step = (dir) => {
+      if (gesture === usedGesture) return; // 같은 손짓이 이어지는 중
+      usedGesture = gesture;
+      if (moving) return;
+      if (dir > 0 && performance.now() < busyUntil) { fastForward(); return; } // 연출 중: 끝 모습까지 빨리 감기
+      if (index === 0 && dir > 0 && openingStep === 0) { playOpening(); return; }
+      if (index === 0 && dir < 0 && openingStep === 1) { rewindOpening(); return; }
+      goTo(index + dir);
+    };
+
+    // 지금 장면의 연출을 남은 시간과 상관없이 0.5초 안에 끝낸다 (테이프 빨리 감기)
+    const fastForward = () => {
+      const t = index === 0 ? opening : running[scene];
+      const left = (busyUntil - performance.now()) / 1000;
+      if (!t || left <= 0.5) return;
+      t.timeScale(t.timeScale() * (left / 0.5));
+      busyUntil = performance.now() + 500;
+    };
+    const countWheel = () => {
+      const now = performance.now();
+      if (now - lastWheel > 200) gesture++;
+      lastWheel = now;
+    };
+    const countTouch = () => { gesture++; };
+    // 화면보다 긴 장면 안: 평소처럼 스크롤하되 장면 끝에서 멈추고, 끝에서 새로 쓸면 앞뒤 장으로
+    const freeWheel = (e) => {
+      if (moving || !isTall(index)) return;
+      const top = pageTop(index);
+      const bottom = top + pages[index].offsetHeight - innerHeight;
+      const dy = e.deltaY * (e.deltaMode === 1 ? 16 : 1);
+      const next = scrollY + dy;
+      if (next >= top - 1 && next <= bottom + 1) { usedGesture = gesture; return; } // 장면 안
+      e.preventDefault();
+      const edge = dy < 0 ? top : bottom;
+      if (Math.abs(scrollY - edge) > 1) { window.scrollTo(0, edge); usedGesture = gesture; return; } // 끝까지만
+      if (gesture === usedGesture) return; // 끝까지 온 손짓은 여기서 멈춘다
+      if (dy > 0 && index >= pages.length - 1) return;
+      usedGesture = gesture;
+      observer.enable();
+      goTo(index + (dy < 0 ? -1 : 1));
+    };
+    const onKey = (e) => {
+      const down = ['ArrowDown', 'PageDown', ' '].includes(e.key);
+      const up = ['ArrowUp', 'PageUp'].includes(e.key);
+      if ((!down && !up) || isTall(index)) return;
+      if (e.key === ' ' && e.target.closest('button, a')) return;
+      e.preventDefault();
+      if (moving) return;
+      if (down && performance.now() < busyUntil) { fastForward(); return; }
+      if (index === 0 && down && openingStep === 0) { playOpening(); return; }
+      if (index === 0 && up && openingStep === 1) { rewindOpening(); return; }
+      goTo(index + (down ? 1 : -1));
+    };
+    window.addEventListener('wheel', countWheel, { passive: true, capture: true });
+    window.addEventListener('touchstart', countTouch, { passive: true, capture: true });
+    window.addEventListener('wheel', freeWheel, { passive: false });
+    window.addEventListener('keydown', onKey);
+    const observer = ScrollTrigger.observe({
+      target: window,
+      type: 'wheel,touch',
+      wheelSpeed: -1,
+      tolerance: 10,
+      preventDefault: true,
+      onDown: () => step(-1),
+      onUp: () => step(1),
+    });
+    // 점은 연출을 기다리지 않는다. 점 1·2는 첫 화면의 두 걸음, 그다음부터 장면 하나씩
+    goToPage = (d) => {
+      busyUntil = 0;
+      if (d > 1) { goTo(d - 1); return; }
+      if (index !== 0) {
+        opening.progress(d);
+        openingStep = d;
+        goTo(0);
+      } else if (d === 1 && openingStep === 0) playOpening();
+      else if (d === 0 && openingStep === 1) rewindOpening();
+    };
+    // 스크롤 막대를 끌거나 Tab으로 옮겨 갔을 때도 지금 장을 맞춘다
+    onSceneEnter = (name) => {
+      if (moving) return;
+      index = pages.indexOf($(`.${name}`));
+      if (isTall(index)) observer.disable(); else observer.enable();
+    };
+    history.scrollRestoration = 'manual';
+    window.scrollTo(0, 0);
+
+    // 장면에 들어올 때마다 이전 재생을 되돌리고(revert) 새로 만들어 처음부터 재생한다. 끝날 때까지 아래로 못 간다
+    const running = {};
+    const replay = (name, build) => {
+      if (running[name]) running[name].revert();
+      const t = build();
+      running[name] = t;
+      busyUntil = performance.now() + (t.delay() + t.duration()) * 1000;
+    };
+
+    /* 1·2: 아래로 쓸면 같은 화면에서 첫 한 줄이 흐려지고, 사진이 작아져 라벨의 커버 칸에 들어간다 → 곡 이름 → 그날이 돌아와요.
+           위로 쓸면 거꾸로 감긴다 (두 배 빠르게). 첫 버전(스크롤 위치로 움직이던 것)의 순서와 비율 그대로, S초에 걸쳐 */
     const stage = $('.opening .stage');
     const hero = $('.hero');
     const slot = $('.opening .label-cover');
@@ -237,99 +381,120 @@
       const b = stage.getBoundingClientRect();
       return { x: a.left - b.left, y: a.top - b.top, w: a.width, h: a.height };
     };
-    gsap.timeline({
-      defaults: { ease: 'none' },
-      scrollTrigger: {
-        trigger: stage,
-        start: 'top top',
-        end: '+=160%',
-        pin: true,
-        scrub: true,
-        invalidateOnRefresh: true,
-        onUpdate: (self) => openingTape.classList.toggle('is-playing', self.progress > 0.78),
-      },
-    })
-      // 시작 값을 적어 둔다: 처음 떠오르는 CSS 움직임 중에 만들어지면 투명도 0을 시작 값으로 읽는다
-      .fromTo(['.line1', '.cue-wrap', '.hero-shade'], { opacity: 1 }, { opacity: 0, duration: 0.18, immediateRender: false }, 0.04)
-      .fromTo(hero,
-        { left: 0, top: 0, width: () => stage.clientWidth, height: () => stage.clientHeight, borderRadius: 0 },
-        { left: () => rel(slot).x, top: () => rel(slot).y, width: () => rel(slot).w, height: () => rel(slot).h,
-          borderRadius: () => parseFloat(getComputedStyle(slot).borderTopLeftRadius), duration: 0.56, ease: ease.inOut }, 0.1)
-      .from(openingTape, { opacity: 0, duration: 0.3 }, 0.3)
-      .from('.opening .label-song', { clipPath: 'inset(0 100% 0 0)', duration: 0.12 }, 0.68)
-      .from('.line2', { opacity: 0, y: 14, duration: 0.14 }, 0.8)
-      .from('.opening-sub', { opacity: 0, duration: 0.12 }, 0.88)
-      .to({}, { duration: 0.1 });
-    watchGround($('.opening'), 'opening');
-
-    /* 3: 쓰는 만큼 글이 적히고, 곡이 바뀌면 노래 자리에 새 커버가 들어온다 */
-    const update = (self) => {
-      const p = Math.min(1, Math.max(0, (self.progress - 0.04) / 0.86));
-      writeTo(Math.round(p * fullText.length), true);
+    const S = 3.2;
+    const buildOpening = () => {
+      const tl = gsap.timeline({
+        paused: true,
+        defaults: { ease: 'none' },
+        onUpdate: () => openingTape.classList.toggle('is-playing', tl.progress() > 0.78),
+      });
+      tl
+        // 시작 값을 적어 둔다: 처음 떠오르는 CSS 움직임 중에 만들어지면 투명도 0을 시작 값으로 읽는다
+        .fromTo(['.line1', '.cue-wrap', '.hero-shade'], { opacity: 1 }, { opacity: 0, duration: 0.18 * S, immediateRender: false }, 0.04 * S)
+        .fromTo(hero,
+          { left: 0, top: 0, width: () => stage.clientWidth, height: () => stage.clientHeight, borderRadius: 0 },
+          { left: () => rel(slot).x, top: () => rel(slot).y, width: () => rel(slot).w, height: () => rel(slot).h,
+            borderRadius: () => parseFloat(getComputedStyle(slot).borderTopLeftRadius), duration: 0.56 * S, ease: ease.inOut }, 0.1 * S)
+        .fromTo(openingTape, { opacity: 0 }, { opacity: 1, duration: 0.3 * S }, 0.3 * S)
+        .fromTo('.opening .label-song', { clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0% 0 0)', duration: 0.12 * S }, 0.68 * S)
+        .fromTo('.line2', { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.14 * S }, 0.8 * S)
+        .fromTo('.opening-sub', { opacity: 0 }, { opacity: 1, duration: 0.12 * S }, 0.88 * S);
+      return tl;
     };
-    writeTo(0, false);
-    ScrollTrigger.create({
-      trigger: '.writing .stage',
-      start: 'top top',
-      end: '+=260%',
-      pin: true,
-      onUpdate: update,
-      onRefresh: update,
-    });
-    watchGround($('.writing'), 'writing');
+    let opening = buildOpening();
+    const playOpening = () => {
+      openingStep = 1;
+      markDots();
+      busyUntil = performance.now() + (1 - opening.progress()) * opening.duration() * 1000;
+      opening.timeScale(1).play();
+    };
+    const rewindOpening = () => {
+      openingStep = 0;
+      markDots();
+      opening.timeScale(2).reverse();
+    };
+    // 창 크기가 바뀌면 사진이 들어갈 칸의 위치를 다시 잰다 (멈춘 자리와 재생 중인지는 그대로)
+    const remeasureOpening = () => {
+      const p = opening.progress();
+      const active = opening.isActive();
+      const back = opening.reversed();
+      const scale = opening.timeScale();
+      opening.revert();
+      opening = buildOpening();
+      opening.progress(p).timeScale(scale);
+      if (active) { if (back) opening.reverse(); else opening.play(); }
+    };
+    ScrollTrigger.addEventListener('refresh', remeasureOpening);
 
-    /* 4·5: 고르는 동안 머물고, 더 내리면 앱의 덮기 순서대로 케이스에 담긴다 (앱의 초 = 타임라인의 1) */
+    /* 3: 5초 동안 글이 적히고, 곡이 바뀌면 노래 자리에 새 커버가 들어온다 (0.8초, 앱과 같음).
+          쉬는 시간도 타임라인 안에 둔다 (delay는 빨리 감기에 같이 빨라지지 않아서) */
+    const buildWriting = () => {
+      writeTo(0, false);
+      const typing = { n: 0 };
+      return gsap.timeline()
+        .to({}, { duration: 0.6 })
+        .to(typing, { n: fullText.length, duration: 5, ease: 'none', onUpdate: () => writeTo(Math.round(typing.n), true) });
+    };
+
+    /* 4: 들어오고 1초 뒤 그날의 마지막 곡이 저절로 골라져 1초에 걸쳐 적힌다. 다른 곡을 눌러 바꿀 수 있다 */
+    const buildCard = () => {
+      const tl = gsap.timeline();
+      if (!picked) tl.to({}, { duration: 1 }).call(() => { if (!picked) pick('c01', true); }).to({}, { duration: 1 });
+      return tl;
+    };
+
+    /* 5: 앱의 덮기 순서 (앱의 초 = 타임라인의 초). 0.8초 쉬었다가 되감기 → 1.5초 대표 색 → 2.2초 케이스 윤곽 35%
+          → 2.7~3.7초 테이프가 케이스 가운데에서 제자리로 → 닫힘 */
     const caseEl = $('.case');
     const unit = () => caseEl.getBoundingClientRect().width / 436;
-    const target = () => {
-      const c = caseEl.getBoundingClientRect();
-      const t = cardTape.getBoundingClientRect();
-      return { x: c.left + 62 * unit() - (t.left - gsap.getProperty(cardTape, 'x')), y: c.top + 25 * unit() - (t.top - gsap.getProperty(cardTape, 'y')) };
-    };
-    const H = 2;
-    const close = gsap.timeline({
-      defaults: { ease: 'none' },
-      scrollTrigger: {
-        trigger: '.card .stage',
-        start: 'top top',
-        end: '+=320%',
-        pin: true,
-        scrub: true,
-        invalidateOnRefresh: true,
+    const buildClose = () => {
+      if (!picked) pick('c01', false); // 점을 눌러 바로 왔을 때도 라벨이 비지 않게
+      closed = false;
+      if (scene === 'close') setGround();
+      const D = 0.8;
+      const tl = gsap.timeline({
+        defaults: { ease: 'none' },
         onUpdate: () => {
-          cardTape.classList.toggle('is-playing', close.time() < H + 3.7);
-          // 글이 흐려질 때 바탕도 대표 색으로 (라벨 창 색이 따라오게 바탕 값도 바꾼다)
-          const now = close.time() >= H + 1.5;
-          if (now !== closed) { closed = now; if (scene === 'card') setGround(); }
+          caseTape.classList.toggle('is-playing', tl.time() < D + 3.7);
+          const now = tl.time() >= D + 1.5;
+          if (now !== closed) { closed = now; if (scene === 'close') setGround(); }
         },
-      },
-    });
-    close
-      .to({}, { duration: H })
-      .to($$('.reel-wind', cardTape), { rotation: 720, duration: 1.2, ease: ease.out }, H)
-      .to(['.card-title', '.card-excerpt', '.pick'], { opacity: 0, duration: 0.6, ease: ease.inOut }, H + 1.5)
-      .to('.close-ground', { opacity: 1, duration: 0.6, ease: ease.inOut }, H + 1.5)
-      .to('.case-shell', { opacity: 0.35, duration: 0.5, ease: ease.in }, H + 2.2)
-      .to(cardTape, { x: () => target().x, y: () => target().y, duration: 1, ease: ease.inOut }, H + 2.7)
-      .to('.case-shell', { opacity: 1, '--case-edge': 0.75, duration: 0.25, ease: ease.out }, H + 3.7)
-      .to(['.case-spine', '.case-front'], { opacity: 1, duration: 0.25, ease: ease.out }, H + 3.7)
-      .to('.case-shell', { '--case-edge': 0.45, duration: 0.4, ease: ease.out }, H + 3.95)
-      .to('.case-title', { opacity: 1, duration: 0.5, ease: ease.out }, H + 4.1)
-      .to({}, { duration: 0.6 });
-    watchGround($('.card'), 'card');
+      });
+      tl
+        .fromTo(caseTape, { x: () => -24 * unit() }, { x: 0, duration: 1, ease: ease.inOut }, D + 2.7)
+        .fromTo($$('.reel-wind', caseTape), { rotation: 0 }, { rotation: 720, duration: 1.2, ease: ease.out }, D)
+        .fromTo('.close-ground', { opacity: 0 }, { opacity: 1, duration: 0.6, ease: ease.inOut }, D + 1.5)
+        .fromTo('.case-shell', { opacity: 0 }, { opacity: 0.35, duration: 0.5, ease: ease.in }, D + 2.2)
+        .to('.case-shell', { opacity: 1, '--case-edge': 0.75, duration: 0.25, ease: ease.out }, D + 3.7)
+        .to(['.case-spine', '.case-front'], { opacity: 1, duration: 0.25, ease: ease.out }, D + 3.7)
+        .to('.case-shell', { '--case-edge': 0.45, duration: 0.4, ease: ease.out }, D + 3.95)
+        .to('.case-title', { opacity: 1, duration: 0.5, ease: ease.out }, D + 4.1);
+      return tl;
+    };
 
     /* 6: 달력 칸이 커버로 차례로 채워진다 */
-    gsap.from('.day', {
-      opacity: 0,
-      duration: 0.4,
-      stagger: 0.025,
-      ease: ease.out,
-      scrollTrigger: { trigger: '.cal-grid', start: 'top 75%', once: true },
-    });
-    watchGround($('.rewind'), 'rewind');
-    watchGround($('.end'), 'end');
+    const buildCalendar = () => gsap.timeline().from('.day', { opacity: 0, duration: 0.4, stagger: 0.025, ease: ease.out }, 0.2);
+
+    watchScene('opening');
+    watchScene('writing', () => replay('writing', buildWriting));
+    watchScene('card', () => replay('card', buildCard));
+    watchScene('close', () => replay('close', buildClose));
+    watchScene('rewind', () => replay('rewind', buildCalendar));
+    watchScene('end');
 
     return () => {
+      Object.values(running).forEach((t) => t.revert());
+      opening.revert();
+      openingStep = 0;
+      ScrollTrigger.removeEventListener('refresh', remeasureOpening);
+      if (scrollTween) scrollTween.kill();
+      observer.kill();
+      window.removeEventListener('wheel', countWheel, { capture: true });
+      window.removeEventListener('touchstart', countTouch, { capture: true });
+      window.removeEventListener('wheel', freeWheel);
+      window.removeEventListener('keydown', onKey);
+      goToPage = null;
+      onSceneEnter = null;
       document.documentElement.classList.remove('motion');
     };
   });
