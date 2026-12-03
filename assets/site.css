@@ -37,6 +37,8 @@
 * { box-sizing: border-box; }
 
 html { background: #242120; color-scheme: dark; }
+/* 랜딩 페이지: 아이폰 Safari는 위아래 막대 자리를 바깥 바탕색으로 칠한다. 장면 색을 따라가게 해 아래에 진한 띠가 잘려 보이지 않게 (12/3) */
+html:has(.ground) { background: var(--ground); }
 
 body {
   margin: 0;
