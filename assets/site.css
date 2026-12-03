@@ -109,6 +109,7 @@ p { margin: 0 0 0.75rem; }
 }
 
 .scene { position: relative; }
+.scene:focus { outline: none; } /* 장면을 넘기면 JS가 초점을 장면으로 옮긴다. 장면 전체에 테두리를 그리지 않는다 */
 
 .scene h2 {
   margin: 0;
@@ -916,7 +917,7 @@ html:not(.motion) .case-block { --u: min(1.5px, calc((100vw - 2.5rem) / 436)); }
 }
 .facts {
   margin: 0.75rem 0 0;
-  color: var(--ink-soft);
+  color: var(--ink); /* --ink-soft는 종이 위 대비 3.98:1이라 작은 글씨 기준(4.5:1)에 못 미친다 (12/3) */
   font-size: 0.9375rem;
   line-height: 1.65;
 }
@@ -935,13 +936,13 @@ html:not(.motion) .case-block { --u: min(1.5px, calc((100vw - 2.5rem) / 436)); }
 .jcard-info > div + div { margin-top: 0.8rem; }
 .jcard-info dt { font-weight: 600; }
 .jcard-info dd { margin: 0; }
-.jcard-info .en { color: var(--ink-soft); font-size: 0.875rem; }
+.jcard-info .en { color: var(--ink); font-size: 0.875rem; }
 .jcard a:focus-visible { outline-color: var(--ink); }
 
 /* ── 좁은 화면 (휴대폰 세로·세로 아이패드, 12/3) ── */
 
 /* 세로로 긴 화면(세로 아이패드 등)도 여기: 가로 배치를 쓰면 가운데 3분의 1에만 작게 놓이고 위아래가 빈다 (12/3) */
-@media (max-width: 899px), (orientation: portrait) and (max-width: 1366px) {
+@media (max-width: 899px), (orientation: portrait) and (max-width: 1366px), (max-height: 599px) {
   /* 쓰는 동안: 앱 창을 폭만 좁힌 모습 (400×480pt). 880pt 창을 통째로 줄이면 글자가 6px이 되어 읽히지 않는다 */
   .writing { --w: min(1.5px, calc((100vw - 2.5rem) / 400)); } /* 휴대폰은 폭에 맞추고, 세로 아이패드는 1.5배까지 키운다 */
   .writing .win { width: calc(400 * var(--w)); height: calc(480 * var(--w)); }
@@ -973,7 +974,7 @@ html:not(.motion) .case-block { --u: min(1.5px, calc((100vw - 2.5rem) / 436)); }
 
 /* ── 넓은 화면 ── */
 
-@media (min-width: 900px) and (orientation: landscape), (min-width: 1367px) {
+@media (min-width: 900px) and (min-height: 600px) and (orientation: landscape), (min-width: 1367px) and (min-height: 600px) {
   .writing .stage {
     flex-direction: row;
     align-items: center;

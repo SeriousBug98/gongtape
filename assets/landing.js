@@ -56,7 +56,13 @@
     rewind: () => openColor || data.base,
     end: () => data.base,
   };
-  const setGround = () => document.documentElement.style.setProperty('--ground', groundFor[scene]());
+  // Safari 위쪽 막대(theme-color)도 같은 색으로 (12/3)
+  const themeMeta = $('meta[name="theme-color"]');
+  const setGround = () => {
+    const color = groundFor[scene]();
+    document.documentElement.style.setProperty('--ground', color);
+    if (themeMeta) themeMeta.content = color;
+  };
   setGround();
 
   // 지금 장면: 바탕색, 오른쪽 점, 그 장면의 재생
@@ -71,7 +77,8 @@
       else a.removeAttribute('aria-current');
     });
     // 움직이는 화면에서는 주소도 지금 장면으로 (#end로 바로 들어올 수 있게)
-    if (goToPage) history.replaceState(null, '', key === 'opening' ? location.pathname + location.search : `#${key}`);
+    const hash = key === 'opening' ? '' : `#${key}`;
+    if (goToPage && location.hash !== hash) history.replaceState(null, '', hash ? hash : location.pathname + location.search); // 같은 주소를 거듭 쓰면 Safari가 막는다
   };
   dots.forEach((a, i) => a.addEventListener('click', (e) => {
     e.preventDefault();
@@ -228,12 +235,15 @@
 
   mm.add({
     // 세로로 긴 화면(세로 아이패드 등)은 폭이 넓어도 휴대폰 방식 (12/3). site.css의 넓은/좁은 화면 조건과 같다
-    motion: '(min-width: 900px) and (orientation: landscape) and (prefers-reduced-motion: no-preference), (min-width: 1367px) and (prefers-reduced-motion: no-preference)',
-    phone: '(max-width: 899px) and (prefers-reduced-motion: no-preference), (orientation: portrait) and (max-width: 1366px) and (prefers-reduced-motion: no-preference)',
+    // 높이 600 미만(가로로 돌린 큰 아이폰 등)도 휴대폰 방식: 한 장씩 넘기면 장면 아래가 잘린다 (12/3)
+    motion: '(min-width: 900px) and (min-height: 600px) and (orientation: landscape) and (prefers-reduced-motion: no-preference), (min-width: 1367px) and (min-height: 600px) and (prefers-reduced-motion: no-preference)',
+    phone: '(max-width: 899px) and (prefers-reduced-motion: no-preference), (orientation: portrait) and (max-width: 1366px) and (prefers-reduced-motion: no-preference), (max-height: 599px) and (prefers-reduced-motion: no-preference)',
     still: '(prefers-reduced-motion: reduce)',
   }, (context) => {
     const { motion, phone } = context.conditions;
     const resumeAt = sceneBeforeResize; // 처음 들어올 때는 'opening'
+    const firstHash = startHash; // 처음 주소의 #장면은 어느 모드든 한 번만 (돌린 뒤 옛 주소로 튀지 않게, 12/3)
+    startHash = '';
     document.documentElement.classList.toggle('motion', motion);
     document.documentElement.classList.toggle('phone', phone);
     const openingTape = $('.opening .cassette');
@@ -383,6 +393,8 @@
           moving = false;
           moveGesture = gesture; // 넘어가는 동안 시작한 손짓의 관성도 버린다
           if (isTall(i)) observer.disable(); else observer.enable();
+          // Tab이 다음에 갈 출발점도 이 장면으로 (12/3)
+          if (!pages[i].contains(document.activeElement)) pages[i].focus({ preventScroll: true });
           // 점으로 첫 화면을 떠났으면 돌아올 때 테이프가 보이게
           if (i !== 0 && openingStep === 0) { opening.pause().progress(1); openingStep = 1; }
         },
@@ -417,7 +429,8 @@
       if (now - lastWheel > 200) gesture++;
       lastWheel = now;
     };
-    const countTouch = () => { gesture++; };
+    // 두 번째 손가락이 닿으면(핀치) 그 터치가 끝날 때까지 넘기지 않는다. 확대 뒤 한 손가락만 남아 움직여도 (12/3)
+    const countTouch = (e) => { gesture++; if (e.touches.length > 1) usedGesture = gesture; };
     // 화면보다 긴 장면 안: 평소처럼 스크롤하되 장면 끝에서 멈추고, 끝에서 새로 쓸면 앞뒤 장으로
     const freeWheel = (e) => {
       if (e.ctrlKey || moving || !isTall(index)) return;
@@ -437,8 +450,9 @@
     };
     const onKey = (e) => {
       const k = e.key;
+      if (k === 'Tab') { tabbedAt = performance.now(); return; }
       if (e.metaKey || e.ctrlKey || e.altKey) return;
-      if (k === 'Home' || k === 'End') { e.preventDefault(); goToPage(k === 'Home' ? 0 : dots.length - 1); return; }
+      if (k === 'Home' || k === 'End') { e.preventDefault(); if (!e.repeat) goToPage(k === 'Home' ? 0 : dots.length - 1); return; }
       const down = k === 'ArrowDown' || k === 'PageDown' || (k === ' ' && !e.shiftKey);
       const up = k === 'ArrowUp' || k === 'PageUp' || (k === ' ' && e.shiftKey);
       if (!down && !up) return;
@@ -453,9 +467,10 @@
         if (Math.abs(scrollY - edge) > 1) {
           const amount = k.startsWith('Arrow') ? 80 : innerHeight * 0.85;
           window.scrollTo({ top: Math.min(bottom, Math.max(top, scrollY + (down ? amount : -amount))), behavior: 'smooth' });
-        } else if (!(down && index >= pages.length - 1)) goTo(index + (down ? 1 : -1));
+        } else if (!e.repeat && !(down && index >= pages.length - 1)) goTo(index + (down ? 1 : -1));
         return;
       }
+      if (e.repeat) return; // 누르고 있으면 장면을 끝까지 훑고 지나가지 않게 (긴 장면 안 스크롤은 위에서 이어진다)
       if (down && playingNow()) { fastForward(); return; }
       if (index === 0 && down && openingStep === 0) { playOpening(); return; }
       if (index === 0 && up && openingStep === 1) { rewindOpening(); return; }
@@ -471,7 +486,7 @@
       wheelSpeed: -1,
       tolerance: 10,
       preventDefault: true,
-      ignoreCheck: (e) => e.ctrlKey,
+      ignoreCheck: (e) => e.ctrlKey || (e.touches && e.touches.length > 1), // 두 손가락은 확대
       onDown: () => step(-1),
       onUp: () => step(1),
     });
@@ -492,6 +507,17 @@
       index = pages.indexOf($(`.${name}`));
       if (isTall(index)) observer.disable(); else observer.enable();
     };
+    // Tab으로 다른 장면의 링크·버튼에 가면 그 장면으로 넘긴다. 긴 장면은 브라우저가 보여 준 자리를 장면 안으로만 맞춘다 (12/3)
+    let tabbedAt = -Infinity; // Tab을 누른 때. 다른 앱에서 돌아올 때의 초점 이벤트로는 넘기지 않는다
+    const onFocusIn = (e) => {
+      if (performance.now() - tabbedAt > 1000) return;
+      const page = e.target.closest('.scene');
+      const i = pages.indexOf(page);
+      if (moving || i < 0 || i === index) return;
+      if (isTall(i)) { index = i; realign(); } else goTo(i);
+    };
+    pages.forEach((p) => p.setAttribute('tabindex', '-1'));
+    document.addEventListener('focusin', onFocusIn);
     history.scrollRestoration = 'manual';
     window.scrollTo(0, 0);
 
@@ -593,8 +619,7 @@
     watchPlay('end', buildEnd);
 
     // #장면 주소로 들어왔으면 그 장으로
-    const start = dots.findIndex((a) => a.hash === (startHash || `#${resumeAt}`));
-    startHash = ''; // 처음 한 번만 (창을 좁혔다 넓혀도 옛 주소로 돌아가지 않게)
+    const start = dots.findIndex((a) => a.hash === (firstHash || `#${resumeAt}`));
     if (start > 0) goToPage(start);
 
     return () => {
@@ -608,6 +633,8 @@
       window.removeEventListener('touchstart', countTouch, { capture: true });
       window.removeEventListener('wheel', freeWheel);
       window.removeEventListener('keydown', onKey);
+      document.removeEventListener('focusin', onFocusIn);
+      pages.forEach((p) => p.removeAttribute('tabindex'));
       goToPage = null;
       onSceneEnter = null;
       document.documentElement.classList.remove('motion');
