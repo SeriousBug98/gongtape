@@ -918,6 +918,28 @@ html:not(.motion) .case-block { --u: min(1.5px, calc((100vw - 2.5rem) / 436)); }
 .jcard-info .en { color: var(--ink-soft); font-size: 0.875rem; }
 .jcard a:focus-visible { outline-color: var(--ink); }
 
+/* ── 좁은 화면 (휴대폰 세로·세로 아이패드, 12/3) ── */
+
+@media (max-width: 899px) {
+  /* 쓰는 동안: 앱 창을 폭만 좁힌 모습 (400×480pt). 880pt 창을 통째로 줄이면 글자가 6px이 되어 읽히지 않는다 */
+  .writing { --w: min(1px, calc((100vw - 2.5rem) / 400)); }
+  .writing .win { width: calc(400 * var(--w)); height: calc(480 * var(--w)); }
+  .writing .stage { gap: 2.25rem; padding: 4rem 1.25rem; }
+  .writing .zoom { --s: calc(1.9 * var(--w)); left: calc(-8 * var(--w)); } /* 확대 칸이 화면 밖으로 나가지 않게 */
+  .card .stage,
+  .close .stage { padding: 4rem 1.25rem; }
+  .rewind { padding: 4rem 1.25rem; }
+  .tape-wrap { padding-top: 3.5rem; }
+
+  /* 속지: 등을 좁히고, 항목 이름을 내용 위로 올려 글 폭을 넓힌다 */
+  .end { padding: 4rem 1.25rem; }
+  .end-row { gap: 2.5rem; }
+  .jcard-spine { width: 2.25rem; padding: 1.1rem 0; font-size: 0.9375rem; }
+  .jcard-face { padding: 1.4rem 1.25rem 1.3rem; }
+  .jcard-info > div { grid-template-columns: minmax(0, 1fr); }
+  .jcard-info > div + div { margin-top: 1rem; }
+}
+
 /* ── 넓은 화면 ── */
 
 @media (min-width: 900px) {
