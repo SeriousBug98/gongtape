@@ -251,10 +251,11 @@ p { margin: 0 0 0.75rem; }
 .opening {
   --u: min(2.1px, calc((100vw - 2.5rem) / 360), calc(44vh / 200));
 }
+/* 사진은 화면 높이만큼: 88%면 아래에 다음 장면(테이프 윗부분)이 잘린 채 걸친다 (동작 줄이기 + 넓은 화면, 12/3) */
 .hero-area {
   position: relative;
-  height: 88vh;
-  height: 88svh;
+  height: 100vh;
+  height: 100svh;
   overflow: hidden;
 }
 .hero {
