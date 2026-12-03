@@ -224,14 +224,71 @@
 
   mm.add({
     motion: '(min-width: 900px) and (prefers-reduced-motion: no-preference)',
-    still: '(max-width: 899px), (prefers-reduced-motion: reduce)',
+    phone: '(max-width: 899px) and (prefers-reduced-motion: no-preference)',
+    still: '(prefers-reduced-motion: reduce)',
   }, (context) => {
-    const { motion } = context.conditions;
+    const { motion, phone } = context.conditions;
     document.documentElement.classList.toggle('motion', motion);
+    document.documentElement.classList.toggle('phone', phone);
     const openingTape = $('.opening .cassette');
     const caseTape = $('.close .case-tape');
 
-    if (!motion) {
+    /* ── 장면별 연출: 데스크톱과 휴대폰이 같이 쓴다 ── */
+
+    /* 3: 5초 동안 글이 적히고, 곡이 바뀌면 노래 자리에 새 커버가 들어온다 (0.8초, 앱과 같음).
+          쉬는 시간도 타임라인 안에 둔다 (delay는 빨리 감기에 같이 빨라지지 않아서) */
+    const buildWriting = () => {
+      writeTo(0, false);
+      const typing = { n: 0 };
+      return gsap.timeline()
+        .to({}, { duration: 0.6 })
+        .to(typing, { n: fullText.length, duration: 5, ease: 'none', onUpdate: () => writeTo(Math.round(typing.n), true) });
+    };
+
+    /* 4: 들어오고 1초 뒤 그날의 마지막 곡이 저절로 골라져 1초에 걸쳐 적힌다. 다른 곡을 눌러 바꿀 수 있다 */
+    const buildCard = () => {
+      const tl = gsap.timeline();
+      if (!picked) tl.to({}, { duration: 1 }).call(() => { if (!picked) pick('c01', true); }).to({}, { duration: 1 });
+      return tl;
+    };
+
+    /* 5: 앱의 덮기 순서 (앱의 초 = 타임라인의 초). 0.8초 쉬었다가 되감기 → 1.5초 대표 색 → 2.2초 케이스 윤곽 35%
+          → 2.7~3.7초 테이프가 케이스 가운데에서 제자리로 → 닫힘 */
+    const caseEl = $('.close .case');
+    const unit = () => caseEl.getBoundingClientRect().width / 436;
+    const buildClose = () => {
+      if (!picked) pick('c01', false); // 점을 눌러 바로 왔을 때도 라벨이 비지 않게
+      closed = false;
+      if (scene === 'close') setGround();
+      const D = 0.8;
+      const tl = gsap.timeline({
+        defaults: { ease: 'none' },
+        onUpdate: () => {
+          caseTape.classList.toggle('is-playing', tl.time() < D + 3.7);
+          const now = tl.time() >= D + 1.5;
+          if (now !== closed) { closed = now; if (scene === 'close') setGround(); }
+        },
+      });
+      tl
+        .fromTo(caseTape, { x: () => -24 * unit() }, { x: 0, duration: 1, ease: ease.inOut }, D + 2.7)
+        .fromTo($$('.reel-wind', caseTape), { rotation: 0 }, { rotation: 720, duration: 1.2, ease: ease.out }, D)
+        .fromTo('.close-ground', { opacity: 0 }, { opacity: 1, duration: 0.6, ease: ease.inOut }, D + 1.5)
+        .fromTo('.close .case-shell', { opacity: 0 }, { opacity: 0.35, duration: 0.5, ease: ease.in }, D + 2.2)
+        .to('.close .case-shell', { opacity: 1, '--case-edge': 0.75, duration: 0.25, ease: ease.out }, D + 3.7)
+        .to(['.close .case-spine', '.close .case-front'], { opacity: 1, duration: 0.25, ease: ease.out }, D + 3.7)
+        .to('.close .case-shell', { '--case-edge': 0.45, duration: 0.4, ease: ease.out }, D + 3.95)
+        .to('.case-title', { opacity: 1, duration: 0.5, ease: ease.out }, D + 4.1);
+      return tl;
+    };
+
+    /* 6: 달력 칸이 커버로 차례로 채워진다 */
+    const buildCalendar = () => gsap.timeline().from('.day', { opacity: 0, duration: 0.4, stagger: 0.025, ease: ease.out }, 0.2);
+
+    /* 7: 속지가 케이스 쪽에서 꺼내져 펼쳐진다 (한 번, 0.7초) */
+    const buildEnd = () => gsap.timeline()
+      .fromTo('.jcard', { x: -40, opacity: 0 }, { x: 0, opacity: 1, duration: 0.7, ease: ease.out }, 0.3);
+
+    if (!motion && !phone) {
       // 움직이지 않는 화면: 장면마다 끝 모습. 케이스는 덮은 뒤라 대표 색 바탕
       openingTape.classList.add('is-playing');
       writeTo(fullText.length, false);
@@ -244,6 +301,41 @@
         onEnter: () => { if (!picked) pick('c01', true); },
       });
       return () => { closed = false; };
+    }
+
+    if (phone) {
+      /* 휴대폰 (12/3): 스크롤은 손가락 그대로. 장면이 화면에 들어오기 시작하면 처음 모습으로 만들어 두고,
+         그 장면의 그림이 화면 아래에서 30%쯤 올라오면 한 번 재생한다. 되돌아 올라가면 끝 모습 그대로 (반쯤 보이는 장면이 튀지 않게) */
+      const made = [];
+      const playOnce = (trigger, build) => {
+        let tl = null;
+        ScrollTrigger.create({ trigger, start: 'top bottom', once: true, onEnter: () => { tl = build().pause(0); made.push(tl); } });
+        ScrollTrigger.create({ trigger, start: 'top 70%', once: true, onEnter: () => { if (tl) tl.play(0); } });
+      };
+      /* 1·2: 사진과 테이프가 위아래로 따로 있어서, 테이프가 올라오면 라벨의 커버 칸에 사진이 살짝 커졌다가 자리 잡고
+             → 곡 이름이 적히고 → 그날이 돌아와요 (데스크톱 첫 화면의 뒷부분과 같은 순서) */
+      const buildOpeningPhone = () => {
+        openingTape.classList.remove('is-playing'); // 릴은 곡 이름이 적힐 때 돌기 시작한다
+        return gsap.timeline()
+        .fromTo('.opening .slot-img', { opacity: 0, scale: 1.35 }, { opacity: 1, scale: 1, duration: 0.9, ease: ease.inOut }, 0.1)
+        .fromTo('.opening .label-song', { clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0% 0 0)', duration: 0.4, ease: 'none' }, 1)
+        .call(() => openingTape.classList.add('is-playing'), null, 1)
+        .fromTo('.line2', { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.45 }, 1.3)
+        .fromTo('.opening-sub', { opacity: 0 }, { opacity: 1, duration: 0.4 }, 1.6);
+      };
+      ['opening', 'writing', 'card', 'close', 'rewind', 'end'].forEach((name) => watchScene(name));
+      // 기준은 장면마다 주인공 그림 (장면 맨 위의 여백·제목이 보일 때 시작하면 그림은 아직 화면 밖이다)
+      playOnce('.opening .cassette', buildOpeningPhone);
+      playOnce('.writing .win', buildWriting);
+      playOnce('.card-tape', buildCard);
+      playOnce('.close .case', buildClose);
+      playOnce('.cal-grid', buildCalendar);
+      playOnce('.jcard', buildEnd);
+      return () => {
+        made.forEach((t) => t.revert());
+        openingTape.classList.add('is-playing');
+        caseTape.classList.remove('is-playing');
+      };
     }
 
     /* 넘기기: 한 번 쓸면 세기와 상관없이 한 장. 연출 중에 아래로 쓸면 빨리 감기 (위로는 언제든).
@@ -479,63 +571,11 @@
     const onRefresh = () => { remeasureOpening(); realign(); };
     ScrollTrigger.addEventListener('refresh', onRefresh);
 
-    /* 3: 5초 동안 글이 적히고, 곡이 바뀌면 노래 자리에 새 커버가 들어온다 (0.8초, 앱과 같음).
-          쉬는 시간도 타임라인 안에 둔다 (delay는 빨리 감기에 같이 빨라지지 않아서) */
-    const buildWriting = () => {
-      writeTo(0, false);
-      const typing = { n: 0 };
-      return gsap.timeline()
-        .to({}, { duration: 0.6 })
-        .to(typing, { n: fullText.length, duration: 5, ease: 'none', onUpdate: () => writeTo(Math.round(typing.n), true) });
-    };
-
-    /* 4: 들어오고 1초 뒤 그날의 마지막 곡이 저절로 골라져 1초에 걸쳐 적힌다. 다른 곡을 눌러 바꿀 수 있다 */
-    const buildCard = () => {
-      const tl = gsap.timeline();
-      if (!picked) tl.to({}, { duration: 1 }).call(() => { if (!picked) pick('c01', true); }).to({}, { duration: 1 });
-      return tl;
-    };
-
-    /* 5: 앱의 덮기 순서 (앱의 초 = 타임라인의 초). 0.8초 쉬었다가 되감기 → 1.5초 대표 색 → 2.2초 케이스 윤곽 35%
-          → 2.7~3.7초 테이프가 케이스 가운데에서 제자리로 → 닫힘 */
-    const caseEl = $('.close .case');
-    const unit = () => caseEl.getBoundingClientRect().width / 436;
-    const buildClose = () => {
-      if (!picked) pick('c01', false); // 점을 눌러 바로 왔을 때도 라벨이 비지 않게
-      closed = false;
-      if (scene === 'close') setGround();
-      const D = 0.8;
-      const tl = gsap.timeline({
-        defaults: { ease: 'none' },
-        onUpdate: () => {
-          caseTape.classList.toggle('is-playing', tl.time() < D + 3.7);
-          const now = tl.time() >= D + 1.5;
-          if (now !== closed) { closed = now; if (scene === 'close') setGround(); }
-        },
-      });
-      tl
-        .fromTo(caseTape, { x: () => -24 * unit() }, { x: 0, duration: 1, ease: ease.inOut }, D + 2.7)
-        .fromTo($$('.reel-wind', caseTape), { rotation: 0 }, { rotation: 720, duration: 1.2, ease: ease.out }, D)
-        .fromTo('.close-ground', { opacity: 0 }, { opacity: 1, duration: 0.6, ease: ease.inOut }, D + 1.5)
-        .fromTo('.close .case-shell', { opacity: 0 }, { opacity: 0.35, duration: 0.5, ease: ease.in }, D + 2.2)
-        .to('.close .case-shell', { opacity: 1, '--case-edge': 0.75, duration: 0.25, ease: ease.out }, D + 3.7)
-        .to(['.close .case-spine', '.close .case-front'], { opacity: 1, duration: 0.25, ease: ease.out }, D + 3.7)
-        .to('.close .case-shell', { '--case-edge': 0.45, duration: 0.4, ease: ease.out }, D + 3.95)
-        .to('.case-title', { opacity: 1, duration: 0.5, ease: ease.out }, D + 4.1);
-      return tl;
-    };
-
-    /* 6: 달력 칸이 커버로 차례로 채워진다 */
-    const buildCalendar = () => gsap.timeline().from('.day', { opacity: 0, duration: 0.4, stagger: 0.025, ease: ease.out }, 0.2);
-
     watchScene('opening');
     watchPlay('writing', buildWriting);
     watchPlay('card', buildCard);
     watchPlay('close', buildClose);
     watchPlay('rewind', buildCalendar);
-    /* 7: 속지가 케이스 쪽에서 꺼내져 펼쳐진다 (한 번, 0.7초) */
-    const buildEnd = () => gsap.timeline()
-      .fromTo('.jcard', { x: -40, opacity: 0 }, { x: 0, opacity: 1, duration: 0.7, ease: ease.out }, 0.3);
     watchPlay('end', buildEnd);
 
     // #장면 주소로 들어왔으면 그 장으로

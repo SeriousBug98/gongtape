@@ -1015,7 +1015,11 @@ html:not(.motion) .case-block { --u: min(1.5px, calc((100vw - 2.5rem) / 436)); }
 .motion .close .case-shell,
 .motion .close .case-front,
 .motion .close .case-spine,
-.motion .case-title { opacity: 0; }
+.motion .case-title,
+.phone .close .case-shell,
+.phone .close .case-front,
+.phone .close .case-spine,
+.phone .case-title { opacity: 0; } /* 덮기 장면에서 차례로 나타난다 (휴대폰도 같음) */
 .motion .end {
   display: flex;
   align-items: center;
