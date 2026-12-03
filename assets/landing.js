@@ -220,14 +220,20 @@
 
   /* ── 장면별 움직임 ── */
 
+  // 화면을 돌리거나 창 크기를 바꿔 방식이 바뀌면 보던 장면에서 이어 본다. 앞 방식을 정리하는 동안 위치가 흔들려
+  // 장면이 잘못 바뀌므로, 방식이 바뀌기 바로 전에 오는 resize에서 기억해 둔다
+  let sceneBeforeResize = scene;
+  window.addEventListener('resize', () => { sceneBeforeResize = scene; });
   const mm = gsap.matchMedia();
 
   mm.add({
-    motion: '(min-width: 900px) and (prefers-reduced-motion: no-preference)',
-    phone: '(max-width: 899px) and (prefers-reduced-motion: no-preference)',
+    // 세로로 긴 화면(세로 아이패드 등)은 폭이 넓어도 휴대폰 방식 (12/3). site.css의 넓은/좁은 화면 조건과 같다
+    motion: '(min-width: 900px) and (orientation: landscape) and (prefers-reduced-motion: no-preference), (min-width: 1367px) and (prefers-reduced-motion: no-preference)',
+    phone: '(max-width: 899px) and (prefers-reduced-motion: no-preference), (orientation: portrait) and (max-width: 1366px) and (prefers-reduced-motion: no-preference)',
     still: '(prefers-reduced-motion: reduce)',
   }, (context) => {
     const { motion, phone } = context.conditions;
+    const resumeAt = sceneBeforeResize; // 처음 들어올 때는 'opening'
     document.documentElement.classList.toggle('motion', motion);
     document.documentElement.classList.toggle('phone', phone);
     const openingTape = $('.opening .cassette');
@@ -309,8 +315,9 @@
       const made = [];
       const playOnce = (trigger, build) => {
         let tl = null;
+        const done = resumeAt !== 'opening' && $(trigger).closest(`.${resumeAt}`); // 돌리기 전에 보던 장면은 다시 재생하지 않고 끝 모습으로
         ScrollTrigger.create({ trigger, start: 'top bottom', once: true, onEnter: () => { tl = build().pause(0); made.push(tl); } });
-        ScrollTrigger.create({ trigger, start: 'top 70%', once: true, onEnter: () => { if (tl) tl.play(0); } });
+        ScrollTrigger.create({ trigger, start: 'top 70%', once: true, onEnter: () => { if (tl) { if (done) tl.progress(1); else tl.play(0); } } });
       };
       /* 1·2: 사진과 테이프가 위아래로 따로 있어서, 테이프가 올라오면 라벨의 커버 칸에 사진이 살짝 커졌다가 자리 잡고
              → 곡 이름이 적히고 → 그날이 돌아와요 (데스크톱 첫 화면의 뒷부분과 같은 순서) */
@@ -331,6 +338,11 @@
       playOnce('.close .case', buildClose);
       playOnce('.cal-grid', buildCalendar);
       playOnce('.jcard', buildEnd);
+      // 이어 볼 장면을 화면 가운데에 (지금 장면은 화면 가운데로 정하므로). 화면보다 길면 맨 위에
+      if (resumeAt !== 'opening') requestAnimationFrame(() => {
+        const el = $(`.${resumeAt}`);
+        el.scrollIntoView({ block: el.offsetHeight < innerHeight ? 'center' : 'start' });
+      });
       return () => {
         made.forEach((t) => t.revert());
         openingTape.classList.add('is-playing');
@@ -491,9 +503,11 @@
       if (running[name]) running[name].revert();
       running[name] = builders[name]().pause(0);
     };
+    let finishFirst = resumeAt; // 돌리기 전에 보던 장면은 다시 재생하지 않고 끝 모습으로
     const play = (name) => {
       if (!running[name] || running[name].progress() > 0) prepare(name);
       running[name].play(0);
+      if (name === finishFirst) { finishFirst = null; running[name].progress(1); }
     };
     const watchPlay = (name, build) => {
       builders[name] = build;
@@ -579,7 +593,7 @@
     watchPlay('end', buildEnd);
 
     // #장면 주소로 들어왔으면 그 장으로
-    const start = dots.findIndex((a) => a.hash === startHash);
+    const start = dots.findIndex((a) => a.hash === (startHash || `#${resumeAt}`));
     startHash = ''; // 처음 한 번만 (창을 좁혔다 넓혀도 옛 주소로 돌아가지 않게)
     if (start > 0) goToPage(start);
 

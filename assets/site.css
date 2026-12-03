@@ -920,15 +920,17 @@ html:not(.motion) .case-block { --u: min(1.5px, calc((100vw - 2.5rem) / 436)); }
 
 /* ── 좁은 화면 (휴대폰 세로·세로 아이패드, 12/3) ── */
 
-@media (max-width: 899px) {
+/* 세로로 긴 화면(세로 아이패드 등)도 여기: 가로 배치를 쓰면 가운데 3분의 1에만 작게 놓이고 위아래가 빈다 (12/3) */
+@media (max-width: 899px), (orientation: portrait) and (max-width: 1366px) {
   /* 쓰는 동안: 앱 창을 폭만 좁힌 모습 (400×480pt). 880pt 창을 통째로 줄이면 글자가 6px이 되어 읽히지 않는다 */
-  .writing { --w: min(1px, calc((100vw - 2.5rem) / 400)); }
+  .writing { --w: min(1.5px, calc((100vw - 2.5rem) / 400)); } /* 휴대폰은 폭에 맞추고, 세로 아이패드는 1.5배까지 키운다 */
   .writing .win { width: calc(400 * var(--w)); height: calc(480 * var(--w)); }
-  .writing .stage { gap: 2.25rem; padding: 4rem 1.25rem; }
+  /* 휴대폰은 양옆 1.25rem, 세로 아이패드처럼 넓으면 42rem 폭으로 가운데에 모은다 */
+  .writing .stage { gap: 2.25rem; padding: 4rem max(1.25rem, calc((100% - 42rem) / 2)); }
   .writing .zoom { --s: calc(1.9 * var(--w)); left: calc(-8 * var(--w)); } /* 확대 칸이 화면 밖으로 나가지 않게 */
   .card .stage,
-  .close .stage { padding: 4rem 1.25rem; }
-  .rewind { min-height: 0; padding: 4rem 1.25rem; } /* 화면 높이만큼 늘리면 앞 장면과 사이가 비어 보인다 */
+  .close .stage { padding: 4rem max(1.25rem, calc((100% - 42rem) / 2)); }
+  .rewind { min-height: 0; padding: 4rem max(1.25rem, calc((100% - 42rem) / 2)); } /* 화면 높이만큼 늘리면 앞 장면과 사이가 비어 보인다 */
   /* 첫 사진은 화면 맨 아래까지 꽉 차게: 88%로 두면 아래에 다음 장면(테이프 윗부분)이 잘린 채 걸쳐 보인다.
      iPhone Safari는 아래 도구 막대가 페이지 위에 떠 있고, 막대를 접은 높이(lvh)로도 맨 아래에 약 58pt가 남는다 (12/3 시뮬레이터).
      그래서 사진은 lvh보다 4.5rem 더 길게 해 맨 아래까지 덮고, 글과 깜박이는 줄은 그만큼과 막대 높이(lvh - svh)만큼 올린다 */
@@ -936,9 +938,12 @@ html:not(.motion) .case-block { --u: min(1.5px, calc((100vw - 2.5rem) / 436)); }
   .line1 { bottom: calc(100lvh - 100svh + 4.5rem + clamp(3.5rem, 13svh, 8rem)); }
   .cue { bottom: calc(100lvh - 100svh + 6rem); }
   .tape-wrap { padding-top: 3.5rem; }
+  /* 덮을 때의 대표 색 판은 케이스 장면 안에만 깔려서, 장면이 이어 붙는 이 배치에서는 위쪽 끝이 가로줄로 보인다.
+     대신 화면 전체 바탕(.ground)이 대표 색으로 천천히 바뀌는 것만 쓴다 */
+  .close-ground { display: none; }
 
   /* 속지: 등을 좁히고, 항목 이름을 내용 위로 올려 글 폭을 넓힌다 */
-  .end { padding: 4rem 1.25rem; }
+  .end { padding: 4rem max(1.25rem, calc((100% - 42rem) / 2)); }
   .end-row { gap: 2.5rem; }
   .jcard-spine { width: 2.25rem; padding: 1.1rem 0; font-size: 0.9375rem; }
   .jcard-face { padding: 1.4rem 1.25rem 1.3rem; }
@@ -948,7 +953,7 @@ html:not(.motion) .case-block { --u: min(1.5px, calc((100vw - 2.5rem) / 436)); }
 
 /* ── 넓은 화면 ── */
 
-@media (min-width: 900px) {
+@media (min-width: 900px) and (orientation: landscape), (min-width: 1367px) {
   .writing .stage {
     flex-direction: row;
     align-items: center;
