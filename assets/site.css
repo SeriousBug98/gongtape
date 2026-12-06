@@ -947,6 +947,14 @@ html:not(.motion) .case-block { --u: min(1.5px, calc((100vw - 2.5rem) / 436)); }
 @media (max-width: 899px), (orientation: portrait) and (max-width: 1366px), (max-height: 599px) {
   /* 쓰는 동안: 앱 창을 폭만 좁힌 모습 (400×480pt). 880pt 창을 통째로 줄이면 글자가 6px이 되어 읽히지 않는다 */
   .writing { --w: min(1.5px, calc((100vw - 2.5rem) / 400)); } /* 휴대폰은 폭에 맞추고, 세로 아이패드는 1.5배까지 키운다 */
+  /* 넓고 낮은 창(높이 600 미만)은 폭만 보면 창이 1.5배로 커져 화면을 넘는다 (12/6, 1280×560에서 265px).
+     높이로도 맞춘다: 창(480)과 위 확대 칸 자리(70)가 화면 높이 - 3rem 안에. 글씨가 10.5px(0.7px)보다 작아지면 그때는 넘치게 둔다 */
+  @media (max-height: 599px) {
+    .writing {
+      --w: min(1.5px, calc((100vw - 2.5rem) / 400), max(0.7px, calc((100vh - 3rem) / 550)));
+      --w: min(1.5px, calc((100vw - 2.5rem) / 400), max(0.7px, calc((100svh - 3rem) / 550)));
+    }
+  }
   .writing .win { width: calc(400 * var(--w)); height: calc(480 * var(--w)); }
   /* 휴대폰은 양옆 1.25rem, 세로 아이패드처럼 넓으면 42rem 폭으로 가운데에 모은다 */
   .writing .stage { gap: 2.25rem; padding: 4rem max(1.25rem, calc((100% - 42rem) / 2)); }
