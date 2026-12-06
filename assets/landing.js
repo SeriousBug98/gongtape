@@ -641,5 +641,32 @@
     };
   });
 
+  /* ── 릴은 장면이 보이고 나서 5초만 (12/6) ──
+     장면이 화면에 들어오거나, 보이는 장면에서 릴이 돌기 시작하면(is-playing이 붙으면) 5초를 다시 센다.
+     화면 가운데에서 벗어나면 바로 멈춘다 */
+  const spinTimers = new Map();
+  const spinFor5s = (sceneEl) => {
+    clearTimeout(spinTimers.get(sceneEl));
+    sceneEl.classList.add('spin-on');
+    spinTimers.set(sceneEl, setTimeout(() => sceneEl.classList.remove('spin-on'), 5000));
+  };
+  const visibleScenes = new Set();
+  const sceneSeen = new IntersectionObserver((entries) => {
+    entries.forEach(({ target, isIntersecting }) => {
+      if (isIntersecting) { visibleScenes.add(target); spinFor5s(target); return; }
+      visibleScenes.delete(target);
+      clearTimeout(spinTimers.get(target));
+      target.classList.remove('spin-on');
+    });
+  }, { rootMargin: '-35% 0px -35% 0px' }); // 화면 가운데 띠에 걸친 장면만 (가장자리만 걸친 다음 장면이 미리 5초를 쓰지 않게)
+  $$('.scene').forEach((el) => sceneSeen.observe(el));
+  new MutationObserver((records) => {
+    records.forEach(({ target, oldValue }) => {
+      const started = target.classList.contains('is-playing') && !/\bis-playing\b/.test(oldValue || '');
+      const sceneEl = target.closest('.scene');
+      if (started && visibleScenes.has(sceneEl)) spinFor5s(sceneEl);
+    });
+  }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'], attributeOldValue: true });
+
   document.fonts.ready.then(() => ScrollTrigger.refresh());
 })();

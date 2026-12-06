@@ -144,7 +144,9 @@ p { margin: 0 0 0.75rem; }
   animation: spin 9s linear infinite;
   animation-play-state: paused;
 }
-.is-playing .reel-spin { animation-play-state: running; }
+/* 12/6: 장면이 보이고 나서 5초만 돈다 (.spin-on, landing.js). 5초 넘게 저절로 움직이는 것은 멈출 수 있어야 해서
+   (WCAG 2.2.2) 스스로 멈추게 했다. 멈출 때는 그 각도에 선다. 화면 밖에서는 돌지 않는다 */
+.spin-on .is-playing .reel-spin { animation-play-state: running; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
 /* ── 카세트: 앱 CassetteView (360×200pt). --u = 앱 1pt의 크기 ── */
@@ -310,7 +312,7 @@ p { margin: 0 0 0.75rem; }
   width: 1px;
   height: 2.75rem;
   background: var(--text);
-  animation: breathe 2.8s ease-in-out 2s infinite both;
+  animation: breathe 2.5s ease-in-out 2s 2 both; /* 두 번(5초) 숨 쉬고 옅게 남는다 (12/6, 위 릴과 같은 이유) */
 }
 @keyframes breathe { 0%, 100% { opacity: 0.15; } 50% { opacity: 0.7; } }
 
