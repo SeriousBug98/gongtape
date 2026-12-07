@@ -17,6 +17,7 @@
   const $ = (s, root = document) => root.querySelector(s);
   const $$ = (s, root = document) => [...root.querySelectorAll(s)];
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+  document.addEventListener('touchstart', () => {}, { passive: true }); // iOS Safari는 이게 있어야 :active(눌림 표시)를 그린다 (12/7)
   const weekdays = ['일', '월', '화', '수', '목', '금', '토'];
   let startHash = location.hash; // 처음 들어온 주소의 #장면 (장면이 바뀌면 주소를 고쳐 쓰기 전에 읽어 둔다)
   gsap.registerPlugin(ScrollTrigger);
@@ -147,7 +148,6 @@
     $('b + span', row).textContent = songs[id][1];
     row.addEventListener('click', () => pick(id, true));
   });
-  $$('.js-cover').forEach((img) => { img.src = cover('c01'); });
 
   function pick(id, animate) {
     if (picked === id) return; // 같은 곡을 다시 누르면 움직이지 않는다 (앱과 같음)
@@ -156,18 +156,22 @@
     $$('.js-title').forEach((e) => { e.textContent = songs[id][0]; });
     $$('.js-artist').forEach((e) => { e.textContent = songs[id][1]; });
     $$('.pick-row').forEach((row) => row.setAttribute('aria-pressed', String(row.dataset.song === id)));
-    $('.card-tape').setAttribute('aria-label', `12월 1일 화요일의 테이프. 라벨에 ${songs[id][0]}, ${songs[id][1]}가 적혀 있다`);
+    $('.card-tape').setAttribute('aria-label', `12월 1일 화요일의 테이프. 라벨에 적힌 노래: ${songs[id][0]}, ${songs[id][1]}`);
     if (animate && !reduce.matches) {
       $('.js-write').animate([{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)' }], { duration: 1000, easing: 'linear' });
     }
     if (scene === 'card' || scene === 'close') setGround();
   }
+  // 앱처럼 카드가 처음 뜰 때 이미 그날의 마지막 곡이 적혀 있다. 적히는 연출은 다른 곡을 눌러 바꿀 때만 (12/7)
+  pick('c01', false);
 
   /* ── 6 되감는 날: 달력과 일기 보기 ── */
 
   const calView = $('.cal-view');
   const detail = $('.detail');
   let lastDayButton = null;
+  let openDayInfo = null; // 열어 본 날 { d, wd }
+  const picks = {};       // 일기 보기에서 고른 그날의 노래 (날짜 → 곡). 고르지 않은 날은 마지막 곡
 
   $$('.day').forEach((cell) => {
     const d = Number(cell.dataset.d);
@@ -189,39 +193,66 @@
     tag.textContent = d;
     tag.setAttribute('aria-hidden', 'true');
     cell.append(button, tag);
+    // 누를 수 있다는 표시 (12/7): 커버 하나에 테두리와 "눌러 보세요". 아무 날이나 열면 사라진다
+    if ('hint' in cell.dataset) {
+      const hint = document.createElement('span');
+      hint.className = 'hint';
+      hint.innerHTML = '<span>눌러 보세요</span>';
+      hint.setAttribute('aria-hidden', 'true');
+      cell.classList.add('is-hint');
+      cell.append(hint);
+    }
   });
 
   function openDay(d, wd, list, button) {
     lastDayButton = button;
-    const featured = list[list.length - 1];
+    openDayInfo = { d, wd };
+    $$('.is-hint').forEach((cell) => { cell.classList.remove('is-hint'); cell.querySelector('.hint').remove(); });
+    const featured = picks[d] || list[list.length - 1];
     $('.detail-date').textContent = `11월 ${d}일 ${wd}요일`;
     $('.detail-text').textContent = data.texts[(30 - d) % data.texts.length];
     $('.detail-song').hidden = !featured;
     $('.detail-silent').hidden = !!featured;
     if (featured) {
       $('.detail-cover img').src = cover(featured);
-      $('.detail-cover').setAttribute('aria-label', `${songs[featured][0]} 재생`);
-      $('.detail-caption').textContent = '커버를 누르면 Spotify에서 재생해요';
-      $('.detail-list').innerHTML = list.map((id) => `<li${id === featured ? ' class="is-day"' : ''}><img src="${cover(id)}" alt=""><span><b>${songs[id][0]}</b><span>${songs[id][1]}</span></span></li>`).join('');
+      $('.detail-caption').textContent = '노래를 누르면 그날의 노래가 돼요';
+      $('.detail-list').innerHTML = list.map((id) => `<li><button type="button" class="detail-row" data-song="${id}" aria-pressed="${id === featured}"><img src="${cover(id)}" alt=""><span><b>${songs[id][0]}</b><span>${songs[id][1]}</span></span></button></li>`).join('');
     }
     openColor = featured ? songs[featured][2] : data.base;
     calView.hidden = true;
     detail.hidden = false;
     if (scene === 'rewind') setGround();
     $('.detail-date').focus({ preventScroll: true });
+    // 쌓인 화면(휴대폰·동작 줄이기)에서 아래쪽 날을 열면 날짜와 글 앞부분이 화면 위로 잘린다. 일기 맨 위를 보인다 (12/7)
+    if (!goToPage && detail.getBoundingClientRect().top < 0) detail.scrollIntoView({ block: 'start' });
     ScrollTrigger.refresh();
   }
   $('.detail-date').tabIndex = -1;
-  // 페이지는 소리를 내지 않는다. 앱에서 무슨 일이 일어나는지만 알려 준다
-  $('.detail-cover').addEventListener('click', () => {
-    $('.detail-caption').textContent = '앱에서는 여기서 Spotify가 이 곡을 다시 틀어요';
+  // 곡 줄을 누르면 그 곡이 그날의 노래가 된다: 큰 커버와 바탕색, 달력 커버가 바뀐다 (12/7, 사용자. 앱은 [글 고치기] 중에만 된다)
+  $('.detail-list').addEventListener('click', (event) => {
+    const row = event.target.closest('.detail-row');
+    if (!row) return;
+    const id = row.dataset.song;
+    $$('.detail-row').forEach((r) => r.setAttribute('aria-pressed', String(r === row)));
+    $('.detail-cover img').src = cover(id);
+    openColor = songs[id][2];
+    if (scene === 'rewind') setGround();
+    // 달력의 그날 커버도 고른 곡으로 바뀐다 (12/7, 사용자)
+    const { d, wd } = openDayInfo;
+    picks[d] = id;
+    lastDayButton.querySelector('img').src = cover(id);
+    lastDayButton.setAttribute('aria-label', `11월 ${d}일 ${wd}요일 일기 열기, ${songs[id][0]}`);
   });
   $('.detail-back').addEventListener('click', () => {
     openColor = null;
     detail.hidden = true;
     calView.hidden = false;
     if (scene === 'rewind') setGround();
-    if (lastDayButton) lastDayButton.focus({ preventScroll: true });
+    if (lastDayButton) {
+      lastDayButton.focus({ preventScroll: true });
+      // 쌓인 화면에서는 긴 일기 보기가 짧은 달력으로 바뀌어 끝 장면까지 내려가 있다. 연 날을 화면 가운데로 (12/7)
+      if (!goToPage) lastDayButton.scrollIntoView({ block: 'center' });
+    }
     ScrollTrigger.refresh();
   });
 
@@ -261,19 +292,14 @@
         .to(typing, { n: fullText.length, duration: 5, ease: 'none', onUpdate: () => writeTo(Math.round(typing.n), true) });
     };
 
-    /* 4: 들어오고 1초 뒤 그날의 마지막 곡이 저절로 골라져 1초에 걸쳐 적힌다. 다른 곡을 눌러 바꿀 수 있다 */
-    const buildCard = () => {
-      const tl = gsap.timeline();
-      if (!picked) tl.to({}, { duration: 1 }).call(() => { if (!picked) pick('c01', true); }).to({}, { duration: 1 });
-      return tl;
-    };
+    /* 4: 곡은 처음부터 적혀 있어 저절로 움직이는 것이 없다 (12/7, 앱과 같게). 다른 곡을 누르면 pick()이 적는다 */
+    const buildCard = () => gsap.timeline();
 
     /* 5: 앱의 덮기 순서 (앱의 초 = 타임라인의 초). 0.8초 쉬었다가 되감기 → 1.5초 대표 색 → 2.2초 케이스 윤곽 35%
           → 2.7~3.7초 테이프가 케이스 가운데에서 제자리로 → 닫힘 */
     const caseEl = $('.close .case');
     const unit = () => caseEl.getBoundingClientRect().width / 436;
     const buildClose = () => {
-      if (!picked) pick('c01', false); // 점을 눌러 바로 왔을 때도 라벨이 비지 않게
       closed = false;
       if (scene === 'close') setGround();
       const D = 0.8;
@@ -292,8 +318,7 @@
         .fromTo('.close .case-shell', { opacity: 0 }, { opacity: 0.35, duration: 0.5, ease: ease.in }, D + 2.2)
         .to('.close .case-shell', { opacity: 1, '--case-edge': 0.75, duration: 0.25, ease: ease.out }, D + 3.7)
         .to(['.close .case-spine', '.close .case-front'], { opacity: 1, duration: 0.25, ease: ease.out }, D + 3.7)
-        .to('.close .case-shell', { '--case-edge': 0.45, duration: 0.4, ease: ease.out }, D + 3.95)
-        .to('.case-title', { opacity: 1, duration: 0.5, ease: ease.out }, D + 4.1);
+        .to('.close .case-shell', { '--case-edge': 0.45, duration: 0.4, ease: ease.out }, D + 3.95);
       return tl;
     };
 
@@ -310,12 +335,6 @@
       writeTo(fullText.length, false);
       closed = true;
       ['opening', 'writing', 'card', 'close', 'rewind', 'end'].forEach((name) => watchScene(name));
-      ScrollTrigger.create({
-        trigger: '.card',
-        start: 'top 35%',
-        once: true,
-        onEnter: () => { if (!picked) pick('c01', true); },
-      });
       return () => { closed = false; };
     }
 

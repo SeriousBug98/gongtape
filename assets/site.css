@@ -29,6 +29,8 @@
   --ink-soft: #7A716A;
   --text: #F3EFE6;    /* 어두운 바탕 위 글자 */
   --muted: rgba(243, 239, 230, 0.66);
+  --muted-small: rgba(243, 239, 230, 0.8);  /* 작은 글씨: 회색 곡 색 바탕(#514C49)에서도 4.5:1 (12/7) */
+  --muted-row: rgba(243, 239, 230, 0.9);    /* 비침 줄(고른 줄·올린 줄) 안의 작은 글씨 */
   --edge: rgba(243, 239, 230, 0.22);
   --ease-out: cubic-bezier(0, 0, 0.58, 1); /* SwiftUI easeOut */
   transition: --ground 2.5s ease-in-out;
@@ -120,10 +122,11 @@ p { margin: 0 0 0.75rem; }
 }
 .copy p {
   margin: 1.1rem 0 0;
-  color: var(--muted);
+  color: var(--muted-small); /* 본문 크기도 4.5:1이 기준. 회색 곡 색 바탕에서 0.66은 4.2:1 (12/7) */
   font-size: clamp(1rem, 1.4vw, 1.1875rem);
   line-height: 1.7;
 }
+.rewind .copy p { text-wrap: balance; } /* 줄바꿈 앞 "열리고,"가 혼자 남지 않게 */
 
 /* ── 릴: 앱 ReelShape. 평소 9초에 한 바퀴 (40°/초), 되감기는 바깥 겹에 따로 ── */
 
@@ -489,6 +492,8 @@ p { margin: 0 0 0.75rem; }
   font-size: calc(12 * var(--s));
 }
 .win { --s: var(--w); }
+/* 창 안의 노래 자리는 확대 칸(.zoom)이 그대로 겹쳐 보여 준다. 다 덮지 못해 곡 이름 조각이 삐져나와서 숨긴다 (12/7) */
+.win-head > .spot, .win-head > .spot-lines { visibility: hidden; }
 .zoom {
   --s: calc(2.6 * var(--w));
   position: absolute;
@@ -549,7 +554,7 @@ p { margin: 0 0 0.75rem; }
 }
 .pick-hint {
   margin: 0.4rem 0 1rem;
-  color: var(--muted);
+  color: var(--muted-small);
   font-size: 0.9375rem;
 }
 .pick-list {
@@ -583,15 +588,20 @@ p { margin: 0 0 0.75rem; }
 }
 .pick-row > span { display: flex; flex-direction: column; line-height: 1.35; }
 .pick-row b { font-size: 1.0625rem; font-weight: 600; }
-.pick-row b + span { color: var(--muted); font-size: 0.875rem; }
+.pick-row b + span { color: var(--muted-row); font-size: 0.875rem; }
 .pick-row[aria-pressed="true"] {
   background: rgba(255, 255, 255, 0.12);
   box-shadow: inset 0 0 0 3px var(--text);
 }
+/* 아이폰에서 누를 때 회색 네모 대신 눌림 표시 (12/7) */
+.day-btn, .pick-row, .detail-row { -webkit-tap-highlight-color: transparent; }
+.pick-row:active, .detail-row:active { background: rgba(255, 255, 255, 0.12); }
+.day-btn:active { box-shadow: 0 0 0 2px rgba(243, 239, 230, 0.7); }
 /* 누를 수 있는 곳은 마우스를 올리면 조금 밝아진다 */
 @media (hover: hover) {
   .pick-row:hover { background: rgba(255, 255, 255, 0.12); }
-  .day-btn:hover, .detail-cover:hover { box-shadow: 0 0 0 2px rgba(243, 239, 230, 0.7); }
+  .day-btn:hover { box-shadow: 0 0 0 2px rgba(243, 239, 230, 0.7); }
+  .detail-row:hover { background: rgba(255, 255, 255, 0.12); }
   .detail-back:hover { background: rgba(255, 255, 255, 0.1); box-shadow: inset 0 0 0 1px rgba(243, 239, 230, 0.75); }
 }
 
@@ -727,6 +737,37 @@ html:not(.motion) .case-block { --u: min(1.5px, calc((100vw - 2.5rem) / 436)); }
   line-height: 1.5;
 }
 .day-btn .silent { position: absolute; inset: 0; }
+/* 누를 수 있다는 표시 (12/7). 딱지는 커버 가운데 아래. 커버보다 넓으면(휴대폰) 왼쪽에 맞춰 아래 칸이 빈 오른쪽으로 뻗는다 */
+.day.is-hint::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border: 2px solid var(--text);
+  border-radius: 12%;
+  pointer-events: none;
+}
+.day.is-hint:has(.day-btn:focus-visible)::after { display: none; } /* 키보드 초점 테두리와 같은 자리라 초점이 안 보인다 (12/7) */
+.hint {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  right: 0;
+  z-index: 1;
+  display: flex;
+  justify-content: flex-start;
+  justify-content: safe center;
+  pointer-events: none;
+}
+.hint > span {
+  padding: 0.2em 0.7em;
+  color: var(--ink);
+  background: var(--text);
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+}
 /* 노래 없이 쓴 날: 앱 아이콘의 빈 라벨 (흐린 줄 두 개) */
 .silent,
 .silent-cover {
@@ -782,7 +823,6 @@ html:not(.motion) .case-block { --u: min(1.5px, calc((100vw - 2.5rem) / 436)); }
   background: none;
   border: 0;
   border-radius: 7%;
-  cursor: pointer;
 }
 .detail-cover img {
   display: block;
@@ -793,7 +833,7 @@ html:not(.motion) .case-block { --u: min(1.5px, calc((100vw - 2.5rem) / 436)); }
 .detail-caption {
   min-height: 1.75em;
   margin: 0.75rem 0 1rem;
-  color: var(--muted);
+  color: var(--muted-small);
   font-size: 0.9375rem;
 }
 .detail-list {
@@ -803,25 +843,33 @@ html:not(.motion) .case-block { --u: min(1.5px, calc((100vw - 2.5rem) / 436)); }
   padding: 0;
   list-style: none;
 }
-.detail-list li {
+.detail-row {
   display: flex;
   align-items: center;
   gap: 0.75rem;
+  width: 100%;
   padding: 0.45rem;
+  color: inherit;
+  font: inherit;
+  text-align: left;
   background: rgba(255, 255, 255, 0.06);
+  border: 0;
   border-radius: 12px;
   box-shadow: inset 0 0 0 1px rgba(243, 239, 230, 0.26);
+  cursor: pointer;
 }
-.detail-list li.is-day { box-shadow: inset 0 0 0 3px var(--text); }
+.detail-row[aria-pressed="true"] { box-shadow: inset 0 0 0 3px var(--text); }
 .detail-list img {
+  flex: none;
   width: 3rem;
   height: 3rem;
   object-fit: cover;
   border-radius: 6px;
 }
 .detail-list span { display: flex; flex-direction: column; line-height: 1.35; }
+.detail-row > span { min-width: 0; }
 .detail-list b { font-weight: 600; }
-.detail-list b + span { color: var(--muted); font-size: 0.875rem; }
+.detail-list b + span { color: var(--muted-row); font-size: 0.875rem; }
 .detail-silent { display: flex; flex-direction: column; gap: 0.3rem; }
 .detail-silent[hidden], .detail-song[hidden], .cal-view[hidden] { display: none; }
 .silent-cover {
@@ -1001,12 +1049,15 @@ html:not(.motion) .case-block { --u: min(1.5px, calc((100vw - 2.5rem) / 436)); }
   .card-row { flex-direction: row; align-items: flex-start; gap: 4vw; }
   .pick { flex: 1; max-width: 26rem; padding-top: 0.5rem; }
   .cal-view { flex-direction: row; align-items: center; justify-content: center; gap: 5vw; }
-  .cal-view .copy { flex: 0 0 20rem; }
+  .cal-view .copy { flex: 0 0 22rem; } /* 20rem이면 설명이 네 줄이 된다 (12/7) */
   .detail {
     grid-template-columns: minmax(0, 1fr) 20rem;
     column-gap: 3rem;
   }
   .detail-back { grid-column: 1; }
+  /* 글 종이가 오른쪽 노래 칸 높이만큼 세로로 늘어난다 (앱처럼, 12/7) */
+  .detail-main { display: flex; flex-direction: column; }
+  .detail-main .win-frame { flex: 1; }
   .end { --u: min(1.45px, calc(36vw / 436), calc(50vh / 250)); }
   .end-row { flex-direction: row; justify-content: center; gap: 4vw; }
 }
@@ -1065,11 +1116,9 @@ html:not(.motion) .case-block { --u: min(1.5px, calc((100vw - 2.5rem) / 436)); }
 .motion .close .case-shell,
 .motion .close .case-front,
 .motion .close .case-spine,
-.motion .case-title,
 .phone .close .case-shell,
 .phone .close .case-front,
-.phone .close .case-spine,
-.phone .case-title { opacity: 0; } /* 덮기 장면에서 차례로 나타난다 (휴대폰도 같음) */
+.phone .close .case-spine { opacity: 0; } /* 덮기 장면에서 차례로 나타난다 (휴대폰도 같음). 제목은 다른 장면처럼 처음부터 보인다 (12/7) */
 .motion .end {
   display: flex;
   align-items: center;
