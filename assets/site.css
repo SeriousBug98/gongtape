@@ -743,7 +743,8 @@ html:not(.motion) .case-block { --u: min(1.5px, calc((100vw - 2.5rem) / 436)); }
   line-height: 1.5;
 }
 .day-btn .silent { position: absolute; inset: 0; }
-/* 누를 수 있다는 표시 (12/7). 딱지는 커버 가운데 아래. 커버보다 넓으면(휴대폰) 왼쪽에 맞춰 아래 칸이 빈 오른쪽으로 뻗는다 */
+/* 누를 수 있다는 표시 (12/7). 딱지는 커버 가운데 아래. 커버보다 넓으면(휴대폰) 양옆 칸으로 고르게 뻗는다
+   (12/10, 24일 → 26일: 24일 아래는 30일 커버 옆이라 딱지가 30일 것처럼 보였다. 26일 아랫줄은 양옆이 비어 있다) */
 .day.is-hint::after {
   content: "";
   position: absolute;
@@ -760,8 +761,7 @@ html:not(.motion) .case-block { --u: min(1.5px, calc((100vw - 2.5rem) / 436)); }
   right: 0;
   z-index: 1;
   display: flex;
-  justify-content: flex-start;
-  justify-content: safe center;
+  justify-content: center;
   pointer-events: none;
 }
 .hint > span {
@@ -1290,4 +1290,55 @@ html:not(.motion) .case-block { --u: min(1.5px, calc((100vw - 2.5rem) / 436)); }
 @media (max-width: 540px) {
   .paper-page main { padding-top: 2.5rem; }
   .sheet { padding: 2rem 1.4rem; }
+}
+/* 되감기 (4단계, 12/10): 달력과 일기 보기가 같은 한 장 안에서 바뀐다. 위아래 여백을 줄여 375×550에서도 한 장에 */
+.paging .rewind { padding-top: 1.5rem; padding-bottom: calc(1.5rem + var(--under)); }
+.paging .cal-view { gap: 1.5rem; }
+/* 일기 보기 한 화면 (정한 것 2, C): 날짜·[지난 일기] 한 줄 → 글(남는 높이만큼, 넘치면 흐리게 잘림) → 그날 들은 노래: 큰 커버 왼쪽 + 곡 목록 오른쪽.
+   HTML은 그대로 두고 묶는 상자를 풀어(display: contents) 한 격자에 놓는다. 휴대폰 스크롤·데스크톱은 지금처럼 전체 글 */
+.paging .detail {
+  height: min(calc(var(--page) - var(--under) - 3rem), 40rem);
+  grid-template-columns: min(40%, 11rem) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto auto auto;
+  gap: 0.75rem 0.75rem;
+}
+.paging .detail-main,
+.paging .detail-side,
+.paging .detail-song:not([hidden]) { display: contents; }
+.paging .detail-date { grid-row: 1; grid-column: 1 / -1; align-self: center; margin: 0; font-size: 1.4rem; }
+.paging .detail-back { grid-row: 1; grid-column: 2; justify-self: end; height: 2.5rem; }
+.paging .detail .win-frame { grid-row: 2; grid-column: 1 / -1; min-height: 0; }
+.paging .detail .win-paper { display: flex; min-height: 0; padding: 1rem 1.1rem; font-size: 0.9375rem; overflow: hidden; }
+.paging .detail-text {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  line-height: 1.8;
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 2rem), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 2rem), transparent);
+}
+.paging .detail-side h3 { grid-row: 3; grid-column: 1 / -1; margin: 0.25rem 0 0; font-size: 1.0625rem; }
+.paging .detail-cover { grid-row: 4; grid-column: 1; width: 100%; }
+.paging .detail-list { grid-row: 4; grid-column: 2; align-self: center; gap: 0.5rem; }
+.paging .detail-row { gap: 0.6rem; padding: 0.35rem; }
+.paging .detail-list img { width: 2.25rem; height: 2.25rem; }
+.paging .detail-list b,
+.paging .detail-list b + span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.paging .detail-caption { grid-row: 5; grid-column: 1 / -1; min-height: 0; margin: 0; }
+/* 노래 없이 쓴 날: 빈 커버 왼쪽 + 글 오른쪽 */
+.paging .detail-silent:not([hidden]) {
+  grid-row: 4 / 6;
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: min(40%, 11rem) minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  align-content: center;
+  gap: 0.3rem 0.75rem;
+}
+.paging .silent-cover { grid-row: 1 / 3; width: 100%; margin: 0; }
+.paging .detail-silent b { align-self: end; }
+.paging .detail-silent span { align-self: start; }
+/* 작은 휴대폰 (높이 640 미만): 글이 4줄 넘게 보이도록 "그날 들은 노래" 제목을 뺀다 (커버와 곡 목록만으로 알 수 있다) */
+@media (max-height: 639px) {
+  .paging .detail-side h3 { display: none; }
 }
