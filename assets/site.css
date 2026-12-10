@@ -1154,10 +1154,32 @@ html:not(.motion) .case-block { --u: min(1.5px, calc((100vw - 2.5rem) / 436)); }
 .paging .card .stage,
 .paging .rewind,
 .paging .end { padding-right: max(1.25rem, calc((100% - 42rem) / 2)); }
-/* 임시 (3단계에서 장을 나누기 전까지): 쓰는 동안·오늘의 노래는 화면보다 길어서, 잘리지 않게 긴 장(안에서 스크롤)으로 둔다 */
+/* 쓰는 동안·오늘의 노래: 한 장 (3단계, 12/10). 처음엔 두 장(설명 장 + 그림 장)으로 나눴는데 설명 장이 비어 보여서 합쳤다 (사용자).
+   장마다 그림 하나 + 짧은 글. 내용은 막대에 안 가려지는 위쪽(--page - --under) 가운데 */
 .paging .writing .stage,
-.paging .card .stage { height: auto; overflow: visible; padding-bottom: calc(4rem + var(--under)); }
-.paging .card .stage { padding-top: 4rem; }
+.paging .card .stage {
+  height: var(--page);
+  padding-top: 0;
+  padding-bottom: var(--under);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.paging .writing .stage { gap: 1.5rem; }
+/* 일기 창(+ 위 확대 칸 = 앱 550pt)을 높이에도 맞춘다: 제목·설명·간격 몫 14rem을 뺀 높이 안에. 창 글씨 10.5px(0.7px) 아래로는 줄이지 않는다 (12/6과 같은 하한) */
+.paging .writing { --w: min(1.5px, calc((100vw - 2.5rem) / 400), max(0.7px, calc((100svh - 14rem) / 550))); }
+/* 오늘의 노래: 제목 + 라벨 + 곡 고르기. 그날 글 발췌는 휴대폰에서 뺀다 (라벨과 곡 목록이 같이 보여야 "라벨에 적힌다"가 산다) */
+.paging .card-row { margin-top: 1.25rem; gap: 1.25rem; }
+.paging .card-excerpt { display: none; }
+/* 작은 휴대폰 (높이 640 미만, 375×550 등): 다 넣으면 넘친다. 쓰는 동안은 설명 문단을, 오늘의 노래는 안내 줄을 빼고 라벨을 조금 줄인다.
+   설명의 "Spotify로 노래를 틀어 두고" 는 끝 장 속지에도 있다 */
+@media (max-height: 639px) {
+  .paging .writing .copy p { display: none; }
+  .paging .writing { --w: min(1.5px, calc((100vw - 2.5rem) / 400), max(0.7px, calc((100svh - 9rem) / 550))); }
+  .paging .card { --u: min(0.8px, calc((100vw - 2.5rem) / 360)); }
+  .paging .pick-hint { display: none; }
+  .paging .pick h3 { margin-bottom: 0.75rem; }
+}
 
 /* 오른쪽 점: 지금 보는 장면. 누르면 그 장면으로 */
 .dots { display: none; }

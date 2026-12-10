@@ -266,13 +266,28 @@
   // 장면이 잘못 바뀌므로, 방식이 바뀌기 바로 전에 오는 resize에서 기억해 둔다
   let sceneBeforeResize = scene;
   // 첫 화면은 사진/테이프 두 걸음이라 테이프면 'tape'로 기억한다 (12/10, 휴대폰을 돌리면 테이프에서 사진으로 돌아가던 것).
-  // 넘기는 화면은 걸음으로, 쌓인 화면은 테이프가 화면 가운데 위로 올라왔는지로 본다
+  // 휴대폰 넘기기에서 두 장인 장면(쓰는 동안·오늘의 노래)은 몇째 장인지도 기억한다 (3단계, 12/10).
+  // 넘기는 화면은 걸음·장 번호로 안다. 쌓인 화면은 테이프·둘째 장 그림이 화면 가운데 위로 올라왔는지로 보는데,
+  // 돌리는 순간에는 배치가 바뀌는 중이라 위치가 엉뚱하므로 스크롤할 때마다 미리 재 둔다
+  const secondPage = { writing: '.writing .win-wrap', card: '.card-tape' };
+  let subNow = null; // 넘기는 화면이 알려 주는 지금 장 (0부터)
+  const stacked = { tape: false, writing: 0, card: 0 };
+  let keepStackedUntil = 0; // 돌린 직후 이어 보기로 옮긴 스크롤은 재지 않는다 (넘기기에서 가져온 값을 그대로 돌려주게)
+  const readStacked = () => {
+    if (goToPage || performance.now() < keepStackedUntil) return;
+    const above = (sel) => $(sel).getBoundingClientRect().top < innerHeight / 2;
+    stacked.tape = above('.opening .tape-wrap');
+    stacked.writing = above(secondPage.writing) ? 1 : 0;
+    stacked.card = above(secondPage.card) ? 1 : 0;
+  };
+  window.addEventListener('scroll', readStacked, { passive: true });
   const resumeKey = () => {
     if (scene !== 'opening') return scene;
-    const atTape = goToPage ? openingStep === 1 : $('.opening .tape-wrap').getBoundingClientRect().top < innerHeight / 2;
-    return atTape ? 'tape' : 'opening';
+    return (goToPage ? openingStep === 1 : stacked.tape) ? 'tape' : 'opening';
   };
-  window.addEventListener('resize', () => { sceneBeforeResize = resumeKey(); });
+  const resumeSub = () => (!secondPage[scene] ? 0 : subNow ? subNow() : stacked[scene]);
+  let subBeforeResize = 0;
+  window.addEventListener('resize', () => { sceneBeforeResize = resumeKey(); subBeforeResize = resumeSub(); });
   const mm = gsap.matchMedia();
 
   mm.add({
@@ -287,6 +302,7 @@
   }, (context) => {
     const { motion, phone, paging } = context.conditions;
     const resumeAt = sceneBeforeResize; // 처음 들어올 때는 'opening'
+    const resumeSubAt = subBeforeResize;
     const firstHash = startHash; // 처음 주소의 #장면은 어느 모드든 한 번만 (돌린 뒤 옛 주소로 튀지 않게, 12/3)
     startHash = '';
     // 휴대폰 넘기기는 데스크톱 넘기기(.motion)를 그대로 쓰고, 좁은 화면에서 다른 곳만 .paging으로 고친다
@@ -383,9 +399,13 @@
       playOnce('.close .case', buildClose);
       playOnce('.cal-grid', buildCalendar);
       playOnce('.jcard', buildEnd);
+      // 넘기기에서 가져온 걸음·장 번호를 들고 있다가, 사용자가 스크롤하기 전에 다시 돌리면 그대로 돌려준다
+      stacked.tape = resumeAt === 'tape';
+      if (secondPage[resumeAt]) stacked[resumeAt] = resumeSubAt;
+      keepStackedUntil = performance.now() + 800;
       // 이어 볼 장면을 화면 가운데에 (지금 장면은 화면 가운데로 정하므로). 화면보다 길면 맨 위에
       if (resumeAt !== 'opening') requestAnimationFrame(() => {
-        const el = resumeAt === 'tape' ? $('.opening .tape-wrap') : $(`.${resumeAt}`);
+        const el = resumeAt === 'tape' ? $('.opening .tape-wrap') : resumeSubAt && secondPage[resumeAt] ? $(secondPage[resumeAt]) : $(`.${resumeAt}`);
         el.scrollIntoView({ block: el.offsetHeight < innerHeight ? 'center' : 'start' });
       });
       return () => {
@@ -404,8 +424,14 @@
     pageProbe.style.cssText = 'position:absolute;top:0;left:0;width:0;height:var(--page);visibility:hidden;pointer-events:none';
     if (paging) document.body.append(pageProbe);
     const viewH = () => (paging ? pageProbe.offsetHeight : innerHeight);
-    const isTall = (i) => pages[i].offsetHeight > viewH() + 2;
+    // 한 장면 = 여러 장: 그 장면 안에서 한 장씩 멈춘다 (3단계, 12/10). 쓰는 동안·오늘의 노래를 두 장으로 나눴다가
+    // 설명 장이 비어 보여 한 장으로 합쳤다 (사용자). 지금은 쓰는 곳이 없지만 일기 보기 등에 다시 쓸 수 있어 남긴다
+    const twoPage = [];
+    const stopsOf = (i) => (paging && twoPage.includes(pages[i].id) ? 2 : 1);
+    const isTall = (i) => stopsOf(i) === 1 && pages[i].offsetHeight > viewH() + 2;
     let index = 0;
+    let sub = 0; // 두 장 장면에서 지금 몇째 장 (0부터)
+    subNow = () => sub;
     let moving = false;
     let gesture = 0;
     let usedGesture = -1;
@@ -415,14 +441,15 @@
     let scrollTween = null;
 
     let jump = false; // 참이면 미끄러지지 않고 바로 그 장에 선다 (돌린 뒤 이어 보기, #장면 주소)
-    const goTo = (i) => {
+    const goTo = (i, s = 0) => {
       if (i < 0 || i >= pages.length) return;
       index = i;
+      sub = Math.min(Math.max(s, 0), stopsOf(i) - 1);
       moving = true;
       moveGesture = gesture;
       observer.enable(); // 넘어가는 동안 바퀴가 스크롤을 흔들지 않게
       // 위로 돌아갈 때 화면보다 긴 장면은 그 끝에 선다
-      const target = isTall(i) && pageTop(i) < scrollY ? pageTop(i) + pages[i].offsetHeight - viewH() : pageTop(i);
+      const target = isTall(i) && pageTop(i) < scrollY ? pageTop(i) + pages[i].offsetHeight - viewH() : pageTop(i) + sub * viewH();
       scroller.y = scrollY;
       if (scrollTween) scrollTween.kill();
       scrollTween = gsap.to(scroller, {
@@ -449,12 +476,20 @@
       if (dir > 0 && playingNow()) { fastForward(); return; } // 연출 중: 끝 모습까지 빨리 감기
       if (index === 0 && dir > 0 && openingStep === 0) { playOpening(); return; }
       if (index === 0 && dir < 0 && openingStep === 1) { rewindOpening(); return; }
-      goTo(index + dir);
+      move(dir);
+    };
+    // 한 장 앞뒤로: 두 장 장면 안이면 그 안에서, 아니면 옆 장면으로 (위로 가면 그 장면의 마지막 장에 선다)
+    const move = (dir) => {
+      const s = sub + dir;
+      if (s >= 0 && s < stopsOf(index)) { goTo(index, s); return; }
+      const i = index + dir;
+      if (i >= 0 && i < pages.length) goTo(i, dir < 0 ? stopsOf(i) - 1 : 0);
     };
 
     // 지금 장면의 연출을 남은 시간과 상관없이 0.5초 안에 끝낸다 (테이프 빨리 감기)
     // 연출 중인가: 지금 장의 타임라인이 앞으로 재생되고 있으면 (되감는 중은 아님)
     const playingNow = () => {
+      if (sub < stopsOf(index) - 1) return null; // 두 장 장면의 연출은 마지막 장(일기 창)에 있다. 앞 장에서는 빨리 감지 않고 넘긴다
       const t = index === 0 ? opening : running[pages[index].id];
       return t && t.isActive() && !t.reversed() ? t : null;
     };
@@ -488,7 +523,7 @@
       if (gesture === usedGesture) return; // 끝까지 온 손짓은 여기서 멈춘다
       if (dy > 0 && index >= pages.length - 1) return;
       usedGesture = gesture;
-      goTo(index + (dy < 0 ? -1 : 1));
+      move(dy < 0 ? -1 : 1);
     };
     const onKey = (e) => {
       const k = e.key;
@@ -509,14 +544,14 @@
         if (Math.abs(scrollY - edge) > 1) {
           const amount = k.startsWith('Arrow') ? 80 : innerHeight * 0.85;
           window.scrollTo({ top: Math.min(bottom, Math.max(top, scrollY + (down ? amount : -amount))), behavior: 'smooth' });
-        } else if (!e.repeat && !(down && index >= pages.length - 1)) goTo(index + (down ? 1 : -1));
+        } else if (!e.repeat && !(down && index >= pages.length - 1)) move(down ? 1 : -1);
         return;
       }
       if (e.repeat) return; // 누르고 있으면 장면을 끝까지 훑고 지나가지 않게 (긴 장면 안 스크롤은 위에서 이어진다)
       if (down && playingNow()) { fastForward(); return; }
       if (index === 0 && down && openingStep === 0) { playOpening(); return; }
       if (index === 0 && up && openingStep === 1) { rewindOpening(); return; }
-      goTo(index + (down ? 1 : -1));
+      move(down ? 1 : -1);
     };
     window.addEventListener('wheel', countWheel, { passive: true, capture: true });
     window.addEventListener('touchstart', countTouch, { passive: true, capture: true });
@@ -547,16 +582,22 @@
     onSceneEnter = (name) => {
       if (moving || ScrollTrigger.isRefreshing) return; // 높이를 다시 재는 중에는 옛 위치로 장을 바꾸지 않는다 (realign이 맞춘다)
       index = pages.indexOf($(`.${name}`));
+      sub = subAt(index, scrollY);
       if (isTall(index)) observer.disable(); else observer.enable();
     };
+    // 두 장 장면에서 위치 y가 몇째 장인지
+    const subAt = (i, y) => (stopsOf(i) > 1 ? Math.min(stopsOf(i) - 1, Math.max(0, Math.floor((y - pageTop(i)) / viewH() + 0.5))) : 0);
     // Tab으로 다른 장면의 링크·버튼에 가면 그 장면으로 넘긴다. 긴 장면은 브라우저가 보여 준 자리를 장면 안으로만 맞춘다 (12/3)
     let tabbedAt = -Infinity; // Tab을 누른 때. 다른 앱에서 돌아올 때의 초점 이벤트로는 넘기지 않는다
     const onFocusIn = (e) => {
       if (performance.now() - tabbedAt > 1000) return;
       const page = e.target.closest('.scene');
       const i = pages.indexOf(page);
-      if (moving || i < 0 || i === index) return;
-      if (isTall(i)) { index = i; realign(); } else goTo(i);
+      if (moving || i < 0) return;
+      // 두 장 장면은 초점이 간 것이 있는 장으로 (오늘의 노래 곡 줄은 둘째 장)
+      const s = stopsOf(i) > 1 ? subAt(i, e.target.getBoundingClientRect().top + scrollY - viewH() / 2 + 1) : 0;
+      if (i === index && s === sub) return;
+      if (isTall(i)) { index = i; realign(); } else goTo(i, s);
     };
     pages.forEach((p) => p.setAttribute('tabindex', '-1'));
     document.addEventListener('focusin', onFocusIn);
@@ -577,7 +618,8 @@
       running[name].play(0);
       if (name === finishFirst) { finishFirst = null; running[name].progress(1); }
     };
-    const watchPlay = (name, build) => {
+    // playAt: 그 장면의 연출을 시작할 그림. 없으면 장면에 들어올 때 (휴대폰 넘기기의 쓰는 동안은 둘째 장의 일기 창, 12/10)
+    const watchPlay = (name, build, playAt) => {
       builders[name] = build;
       ScrollTrigger.create({
         trigger: `.${name}`,
@@ -586,7 +628,9 @@
         // 위로 크게 뛰면 '반쯤'이 먼저 켜져 이미 재생 중일 수 있다: 그때는 다시 만들지 않는다
         onToggle: (self) => { if (self.isActive && scene !== name) prepare(name); },
       });
-      watchScene(name, () => play(name));
+      if (!playAt) { watchScene(name, () => play(name)); return; }
+      watchScene(name);
+      ScrollTrigger.create({ trigger: playAt, start: 'top 50%', end: 'bottom 50%', onToggle: (self) => { if (self.isActive) play(name); } });
     };
 
     /* 1·2: 아래로 쓸면 같은 화면에서 첫 한 줄이 흐려지고, 사진이 작아져 라벨의 커버 칸에 들어간다 → 곡 이름 → 그날이 돌아와요.
@@ -645,8 +689,8 @@
     // 장면 높이나 창 크기가 바뀌면(일기 열기·닫기, 창 크기, 전체 화면) 지금 장에 다시 맞춘다
     const realign = () => {
       if (moving) return;
-      const top = pageTop(index);
-      const bottom = top + Math.max(0, pages[index].offsetHeight - viewH());
+      const top = pageTop(index) + sub * viewH(); // 두 장 장면은 지금 장의 위치에 딱 맞춘다
+      const bottom = isTall(index) ? top + pages[index].offsetHeight - viewH() : top;
       const y = Math.min(bottom, Math.max(top, scrollY));
       if (Math.abs(y - scrollY) > 1) window.scrollTo(0, y);
       if (isTall(index)) observer.disable(); else observer.enable();
@@ -655,7 +699,7 @@
     ScrollTrigger.addEventListener('refresh', onRefresh);
 
     watchScene('opening');
-    watchPlay('writing', buildWriting);
+    watchPlay('writing', buildWriting, paging && twoPage.includes('writing') ? '.writing .win-wrap' : null);
     watchPlay('card', buildCard);
     watchPlay('close', buildClose);
     watchPlay('rewind', buildCalendar);
@@ -666,6 +710,7 @@
     // 맨 위에서 미끄러져 가면 돌린 뒤 점 1이 잠깐 보인다 (12/10 시뮬레이터). 바로 그 장에 선다
     jump = true;
     if (start > 0) goToPage(start);
+    if (!firstHash && resumeSubAt && stopsOf(index) > 1) goTo(index, resumeSubAt); // 돌리기 전에 둘째 장이었으면 둘째 장으로
     jump = false;
     if (!firstHash && resumeAt === 'tape') opening.progress(1); // 돌리기 전에 테이프였으면 사진이 다시 줄어드는 연출 없이 테이프로
 
@@ -685,6 +730,7 @@
       pageProbe.remove();
       goToPage = null;
       onSceneEnter = null;
+      subNow = null;
       document.documentElement.classList.remove('motion', 'paging');
     };
   });
