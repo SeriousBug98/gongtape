@@ -410,9 +410,9 @@
     /* 6: 달력 칸이 커버로 차례로 채워진다 */
     const buildCalendar = () => gsap.timeline().from('.day', { opacity: 0, duration: 0.4, stagger: 0.025, ease: ease.out }, 0.2);
 
-    /* 7: 속지가 케이스 쪽에서 꺼내져 펼쳐진다 (한 번, 0.7초) */
+    /* 7: 트랙 목록이 차례로 떠오른다 (한 번. 끝은 글자뿐이라 짧고 조용하게, 12/10) */
     const buildEnd = () => gsap.timeline()
-      .fromTo('.jcard', { x: -40, opacity: 0 }, { x: 0, opacity: 1, duration: 0.7, ease: ease.out }, 0.3);
+      .fromTo('.track-list li', { y: 12, opacity: 0 }, { y: 0, opacity: 1, duration: 0.5, stagger: 0.08, ease: ease.out }, 0.2);
 
     if (!motion && !paging && !phone) {
       // 움직이지 않는 화면: 장면마다 끝 모습. 케이스는 덮은 뒤라 대표 색 바탕
@@ -451,7 +451,7 @@
       playOnce('.card-tape', buildCard);
       playOnce('.close .case', buildClose);
       playOnce('.cal-grid', buildCalendar);
-      playOnce('.jcard', buildEnd);
+      playOnce('.track-list', buildEnd);
       // 넘기기에서 가져온 걸음·장 번호를 들고 있다가, 사용자가 스크롤하기 전에 다시 돌리면 그대로 돌려준다
       stacked.tape = resumeAt === 'tape';
       if (secondPage[resumeAt]) stacked[resumeAt] = resumeSubAt;

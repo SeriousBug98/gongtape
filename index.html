@@ -209,45 +209,40 @@ landing: true
 </section>
 
 <!-- 7 끝: 지원 페이지. 빈 테이프가 든 새 케이스와, 그 케이스에서 꺼내 펼친 속지(J카드). 안내는 속지에 인쇄한 것처럼 -->
+<!-- 끝 (12/10): 장면이 끝나면 글자로 앱 정보를 정리한다. 장면에서 보여 준 것은 빼고, 테이프 트랙처럼 번호 → 받기 → 묻는 것 → 문의 -->
 <section class="scene end" id="end" aria-labelledby="end-title">
-  <div class="end-row">
-    <div class="end-left">
-    <p class="end-name" translate="no">공테이프</p>
-    <div class="case end-case" aria-hidden="true">
-      <div class="case-shell"><i class="case-inner"></i><i class="case-spine"></i></div>
-      <div class="cassette case-tape">
-        <div class="label">
-          <div class="end-lines"><i></i><i></i></div>
-          <div class="label-window">
-            <span class="reel"><span class="reel-wind"><svg class="reel-spin"><use href="#reel"/></svg></span></span>
-            <span class="reel"><span class="reel-wind"><svg class="reel-spin"><use href="#reel"/></svg></span></span>
-          </div>
-        </div>
-      </div>
-      <i class="case-front"></i>
+  <div class="end-in">
+    <div class="tracks">
+      <h2 id="end-title" class="end-head">그 밖에 <span translate="no">공테이프</span>가 하는 일</h2>
+      <ol class="track-list">
+        <li><span class="track-no" aria-hidden="true">01</span><h3>시간에 따라 다른 빛</h3><p>창 바탕은 지금 노래의 앨범 커버 색을 따라가고, 아침·낮·저녁·밤마다 드는 빛도 조금씩 달라요.</p></li>
+        <li><span class="track-no" aria-hidden="true">02</span><h3>막힐 때 질문 하나</h3><p>무엇을 쓸지 막히면 질문 하나를 꺼내 볼 수 있어요.</p></li>
+        <li><span class="track-no" aria-hidden="true">03</span><h3>노래 없이 쓴 날도</h3><p>노래를 틀지 않고 써도 괜찮아요. 그날은 달력에 빈 라벨로 남아요.</p></li>
+        <li><span class="track-no" aria-hidden="true">04</span><h3>목록으로도</h3><p>지난 일기를 달력 말고 목록으로도 볼 수 있어요. 마지막에 본 방식을 기억해요.</p></li>
+        <li><span class="track-no" aria-hidden="true">05</span><h3>고치고 지우기</h3><p>지난 일기는 고치거나 지울 수 있어요. 글을 고치는 중에는 그날의 노래도 다시 고를 수 있어요.</p></li>
+      </ol>
     </div>
+
+    <div class="call">
+      <h2 class="call-line">노래와 일기로 오늘을 채우고,<br>다시 되감아 봐요</h2>
+      <p class="call-status">맥 앱스토어 심사를 기다리고 있어요. 통과하면 여기에서 받을 수 있어요.</p>
+      <p class="call-facts">macOS 14 이상에서 써요. 노래를 붙이려면 이 맥에 Spotify 앱이 있어야 해요.</p>
     </div>
-    <div class="jcard">
-      <div class="jcard-spine" aria-hidden="true" translate="no">공테이프</div>
-      <div class="jcard-face">
-        <h2 id="end-title" class="end-sub">노래와 일기로 오늘을 채우고,<br>다시 되감아 봐요</h2>
-        <p class="facts">맥 앱스토어에 올릴 준비를 하고 있어요. macOS 14 이상에서, 맥에 설치된 Spotify 앱과 함께 써요. Spotify가 없어도 일기는 쓸 수 있어요.</p>
-        <dl class="jcard-info">
-          <div>
-            <dt>문의</dt>
-            <dd>쓰다가 막히거나 고쳤으면 하는 점이 있으면 메일로 알려 주세요.<br><a href="mailto:gongtape.app@gmail.com">gongtape.app@gmail.com</a></dd>
-          </div>
-          <div>
-            <dt>개인정보</dt>
-            <dd><span translate="no">공테이프</span>는 사용자의 정보를 모으지 않아요. 일기는 사용자의 맥에만 저장돼요.<br><a href="{{ '/privacy/' | relative_url }}">개인정보 처리방침</a></dd>
-          </div>
-          <div class="en" lang="en">
-            <dt>Gongtape</dt>
-            <dd>A Mac diary that keeps the song you were listening to. Write while playing music on Spotify, and the song stays with that day's entry.<br>Support: <a href="mailto:gongtape.app@gmail.com">gongtape.app@gmail.com</a> <a href="{{ '/privacy/#gongtape-privacy-policy' | relative_url }}">Privacy Policy</a></dd>
-          </div>
-        </dl>
-      </div>
+
+    <div class="faq">
+      <h2 class="end-head">자주 묻는 질문</h2>
+      <details><summary>Spotify가 없어도 쓸 수 있나요?</summary><p>일기는 쓸 수 있어요. 노래를 붙이려면 이 맥에 Spotify 앱이 있어야 해요.</p></details>
+      <details><summary>Apple Music이나 다른 음악 앱도 되나요?</summary><p>Spotify만 돼요. Apple Music과 다른 음악 앱은 아직 지원하지 않아요.</p></details>
+      <details><summary>일기는 어디에 저장되나요?</summary><p>이 맥에만 저장돼요. iCloud를 비롯해 어디로도 보내지 않고, 만든 사람도 볼 수 없어요.</p></details>
+      <details><summary>Spotify와 무엇을 주고받나요?</summary><p>쓰는 동안 Spotify 앱에 지금 나오는 노래를 물어보고, 앨범 커버를 누를 때만 그 노래를 틀어요. 일기 내용은 보내지 않아요. 허락은 시스템 설정 → 개인정보 보호 및 보안 → 자동화에서 언제든 끌 수 있어요. 끄면 노래가 붙지 않아요.</p></details>
+      <details><summary>앱을 지우면 일기도 지워지나요?</summary><p>아니요. 앱을 지워도 일기는 이 맥에 남아요. 모두 지우는 방법은 <a href="{{ '/privacy/' | relative_url }}">개인정보 처리방침</a>에 있어요.</p></details>
+      <details><summary>아이폰에서도 쓸 수 있나요?</summary><p>맥 앱만 있어요.</p></details>
     </div>
+
+    <footer class="end-foot">
+      <p class="foot-links"><span translate="no">공테이프</span> · 문의 <a href="mailto:gongtape.app@gmail.com">gongtape.app@gmail.com</a> · <a href="{{ '/privacy/' | relative_url }}">개인정보 처리방침</a></p>
+      <p class="foot-en" lang="en">A Mac diary that keeps the songs you were listening to. Write while playing music on Spotify, and the songs stay with that day's entry. Support: <a href="mailto:gongtape.app@gmail.com">gongtape.app@gmail.com</a> · <a href="{{ '/privacy/#gongtape-privacy-policy' | relative_url }}">Privacy Policy</a></p>
+    </footer>
   </div>
 </section>
 
