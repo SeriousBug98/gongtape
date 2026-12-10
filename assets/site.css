@@ -1135,6 +1135,30 @@ html:not(.motion) .case-block { --u: min(1.5px, calc((100vw - 2.5rem) / 436)); }
 }
 .motion .end-row { width: 100%; }
 
+/* 휴대폰 넘기기 (좁은 화면 + .motion, 12/10): 좁은 화면 배치에서 데스크톱 값이 맞지 않는 곳만 고친다 */
+/* 장 높이: iPhone Safari는 아래 막대가 펴지든 접히든 페이지를 화면 맨 아래까지 그린다.
+   보이는 높이는 lvh보다 약 59pt 크다 (12/10 시뮬레이터 iPhone 17: svh 714, lvh 754, 보이는 높이 약 813. 12/3 첫 사진 때와 같음).
+   그래서 장 하나 = lvh + 4.5rem (다음 장이 아래에 비치지 않게). 내용은 막대가 펴져도 가려지지 않는 위쪽 svh 안에 둔다 (--under = 그 아래 몫).
+   JS도 이 높이(--page)를 화면 하나로 쓴다. 첫 사진의 글·안내 줄 위치는 좁은 화면 규칙(lvh - svh + 4.5rem 올림)이 그대로 맞다 */
+.paging { --page: 100vh; --under: 0px; }
+@supports (height: 100lvh) {
+  .paging { --page: calc(100lvh + 4.5rem); --under: calc(100lvh + 4.5rem - 100svh); }
+}
+.paging .opening .stage,
+.paging .close .stage { height: var(--page); padding-bottom: var(--under); }
+.paging .tape-wrap { bottom: var(--under); }
+.paging .rewind,
+.paging .end { min-height: var(--page); padding-bottom: calc(2.5rem + var(--under)); }
+/* 점 자리는 좁은 화면 여백(1.25rem) 안에 둔다. 오른쪽 여백을 데스크톱처럼 넓히지 않는다 */
+.paging .writing .stage,
+.paging .card .stage,
+.paging .rewind,
+.paging .end { padding-right: max(1.25rem, calc((100% - 42rem) / 2)); }
+/* 임시 (3단계에서 장을 나누기 전까지): 쓰는 동안·오늘의 노래는 화면보다 길어서, 잘리지 않게 긴 장(안에서 스크롤)으로 둔다 */
+.paging .writing .stage,
+.paging .card .stage { height: auto; overflow: visible; padding-bottom: calc(4rem + var(--under)); }
+.paging .card .stage { padding-top: 4rem; }
+
 /* 오른쪽 점: 지금 보는 장면. 누르면 그 장면으로 */
 .dots { display: none; }
 .motion .dots {
@@ -1163,6 +1187,10 @@ html:not(.motion) .case-block { --u: min(1.5px, calc((100vw - 2.5rem) / 436)); }
 }
 .dots a:hover::before { opacity: 0.7; }
 .dots a[aria-current]::before { opacity: 1; transform: scale(1.35); }
+/* 휴대폰: 점을 작게, 오른쪽 여백 안에 (보여 주는 용도. 눌러도 된다) */
+.paging .dots { right: 0.125rem; }
+.paging .dots a { width: 1rem; height: 1.5rem; }
+.paging .dots a::before { width: 5px; height: 5px; }
 
 /* ── 동작 줄이기 ── */
 

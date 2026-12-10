@@ -268,14 +268,19 @@
     // 세로로 긴 화면(세로 아이패드 등)은 폭이 넓어도 휴대폰 방식 (12/3). site.css의 넓은/좁은 화면 조건과 같다
     // 높이 600 미만(가로로 돌린 큰 아이폰 등)도 휴대폰 방식: 한 장씩 넘기면 장면 아래가 잘린다 (12/3)
     motion: '(min-width: 900px) and (min-height: 600px) and (orientation: landscape) and (prefers-reduced-motion: no-preference), (min-width: 1367px) and (min-height: 600px) and (prefers-reduced-motion: no-preference)',
-    phone: '(max-width: 899px) and (prefers-reduced-motion: no-preference), (orientation: portrait) and (max-width: 1366px) and (prefers-reduced-motion: no-preference), (max-height: 599px) and (prefers-reduced-motion: no-preference)',
+    // 좁은 화면 중 세로이고 높이 500 이상: 데스크톱처럼 한 장씩 넘긴다 (12/10). 배치는 좁은 화면 그대로
+    paging: '(orientation: portrait) and (max-width: 1366px) and (min-height: 500px) and (prefers-reduced-motion: no-preference)',
+    // 나머지 좁은 화면(가로로 돌린 휴대폰, 낮고 넓은 창): 손가락 스크롤 그대로 (12/3)
+    phone: '(max-width: 899px) and (orientation: landscape) and (prefers-reduced-motion: no-preference), (max-height: 599px) and (orientation: landscape) and (prefers-reduced-motion: no-preference), (orientation: portrait) and (max-width: 1366px) and (max-height: 499px) and (prefers-reduced-motion: no-preference)',
     still: '(prefers-reduced-motion: reduce)',
   }, (context) => {
-    const { motion, phone } = context.conditions;
+    const { motion, phone, paging } = context.conditions;
     const resumeAt = sceneBeforeResize; // 처음 들어올 때는 'opening'
     const firstHash = startHash; // 처음 주소의 #장면은 어느 모드든 한 번만 (돌린 뒤 옛 주소로 튀지 않게, 12/3)
     startHash = '';
-    document.documentElement.classList.toggle('motion', motion);
+    // 휴대폰 넘기기는 데스크톱 넘기기(.motion)를 그대로 쓰고, 좁은 화면에서 다른 곳만 .paging으로 고친다
+    document.documentElement.classList.toggle('motion', motion || paging);
+    document.documentElement.classList.toggle('paging', paging);
     document.documentElement.classList.toggle('phone', phone);
     const openingTape = $('.opening .cassette');
     const caseTape = $('.close .case-tape');
@@ -329,7 +334,7 @@
     const buildEnd = () => gsap.timeline()
       .fromTo('.jcard', { x: -40, opacity: 0 }, { x: 0, opacity: 1, duration: 0.7, ease: ease.out }, 0.3);
 
-    if (!motion && !phone) {
+    if (!motion && !paging && !phone) {
       // 움직이지 않는 화면: 장면마다 끝 모습. 케이스는 덮은 뒤라 대표 색 바탕
       openingTape.classList.add('is-playing');
       writeTo(fullText.length, false);
@@ -383,7 +388,12 @@
        같은 손짓(바퀴 신호 사이가 0.2초 안쪽, 트랙패드 관성 포함)으로는 한 번만 넘긴다 */
     const pages = $$('.scene');
     const pageTop = (i) => pages[i].getBoundingClientRect().top + scrollY;
-    const isTall = (i) => pages[i].offsetHeight > innerHeight + 2;
+    // 화면 하나의 높이: 데스크톱은 창 높이, 휴대폰 넘기기는 장 높이(CSS --page = lvh + 4.5rem, 막대 뒤까지 보이는 높이, 12/10)
+    const pageProbe = document.createElement('div');
+    pageProbe.style.cssText = 'position:absolute;top:0;left:0;width:0;height:var(--page);visibility:hidden;pointer-events:none';
+    if (paging) document.body.append(pageProbe);
+    const viewH = () => (paging ? pageProbe.offsetHeight : innerHeight);
+    const isTall = (i) => pages[i].offsetHeight > viewH() + 2;
     let index = 0;
     let moving = false;
     let gesture = 0;
@@ -400,7 +410,7 @@
       moveGesture = gesture;
       observer.enable(); // 넘어가는 동안 바퀴가 스크롤을 흔들지 않게
       // 위로 돌아갈 때 화면보다 긴 장면은 그 끝에 선다
-      const target = isTall(i) && pageTop(i) < scrollY ? pageTop(i) + pages[i].offsetHeight - innerHeight : pageTop(i);
+      const target = isTall(i) && pageTop(i) < scrollY ? pageTop(i) + pages[i].offsetHeight - viewH() : pageTop(i);
       scroller.y = scrollY;
       if (scrollTween) scrollTween.kill();
       scrollTween = gsap.to(scroller, {
@@ -455,7 +465,7 @@
       if (e.ctrlKey || moving || !isTall(index)) return;
       if (gesture === moveGesture) { e.preventDefault(); return; } // 넘기게 한 손짓의 관성은 장면 안을 스크롤하지 않는다
       const top = pageTop(index);
-      const bottom = top + pages[index].offsetHeight - innerHeight;
+      const bottom = top + pages[index].offsetHeight - viewH();
       const dy = e.deltaY * (e.deltaMode === 1 ? 16 : 1);
       const next = scrollY + dy;
       if (next >= top - 1 && next <= bottom + 1) { usedGesture = gesture; return; } // 장면 안
@@ -481,7 +491,7 @@
       if (isTall(index)) {
         // 긴 장면 안: 장면 끝까지만 스크롤하고, 끝에서 다시 누르면 앞뒤 장으로
         const top = pageTop(index);
-        const bottom = top + pages[index].offsetHeight - innerHeight;
+        const bottom = top + pages[index].offsetHeight - viewH();
         const edge = down ? bottom : top;
         if (Math.abs(scrollY - edge) > 1) {
           const amount = k.startsWith('Arrow') ? 80 : innerHeight * 0.85;
@@ -623,7 +633,7 @@
     const realign = () => {
       if (moving) return;
       const top = pageTop(index);
-      const bottom = top + Math.max(0, pages[index].offsetHeight - innerHeight);
+      const bottom = top + Math.max(0, pages[index].offsetHeight - viewH());
       const y = Math.min(bottom, Math.max(top, scrollY));
       if (Math.abs(y - scrollY) > 1) window.scrollTo(0, y);
       if (isTall(index)) observer.disable(); else observer.enable();
@@ -655,9 +665,10 @@
       window.removeEventListener('keydown', onKey);
       document.removeEventListener('focusin', onFocusIn);
       pages.forEach((p) => p.removeAttribute('tabindex'));
+      pageProbe.remove();
       goToPage = null;
       onSceneEnter = null;
-      document.documentElement.classList.remove('motion');
+      document.documentElement.classList.remove('motion', 'paging');
     };
   });
 
