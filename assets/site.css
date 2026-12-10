@@ -266,6 +266,12 @@ p { margin: 0 0 0.75rem; }
   height: 100svh;
   overflow: hidden;
 }
+/* 사진 뒤 어두운 판: 사진이 커버 칸으로 줄어드는 동안 같이 흐려져, 바탕이 사진 색에서 장면 색으로 천천히 밝아진다 (12/10) */
+.hero-back {
+  position: absolute;
+  inset: 0;
+  background: #241612;
+}
 .hero {
   position: absolute;
   left: 0;

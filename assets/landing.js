@@ -590,6 +590,7 @@
           { left: 0, top: 0, width: () => stage.clientWidth, height: () => stage.clientHeight, borderRadius: 0 },
           { left: () => rel(slot).x, top: () => rel(slot).y, width: () => rel(slot).w, height: () => rel(slot).h,
             borderRadius: () => parseFloat(getComputedStyle(slot).borderTopLeftRadius), duration: 0.56 * S, ease: ease.inOut }, 0.1 * S)
+        .fromTo('.hero-back', { opacity: 1 }, { opacity: 0, duration: 0.56 * S, ease: ease.inOut, immediateRender: false }, 0.1 * S)
         .fromTo(openingTape, { opacity: 0 }, { opacity: 1, duration: 0.3 * S }, 0.3 * S)
         .fromTo('.opening .label-song', { clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0% 0 0)', duration: 0.12 * S }, 0.68 * S)
         .fromTo('.line2', { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.14 * S }, 0.8 * S)
