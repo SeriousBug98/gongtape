@@ -59,8 +59,12 @@
   };
   // Safari 위쪽 막대(theme-color)도 같은 색으로 (12/3)
   const themeMeta = $('meta[name="theme-color"]');
+  let openingStep = 0;   // 첫 화면: 0 = 사진, 1 = 테이프
   const setGround = () => {
-    const color = groundFor[scene]();
+    // 휴대폰 넘기기의 사진 단계: 바탕도 사진 색으로. iOS Safari는 위쪽 상태 막대 자리를 바탕색으로 칠해서,
+    // 장면 색이면 사진 위에 갈색 띠가 생긴다 (12/10 시뮬레이터). 바탕은 사진에 가려 안 보이고, 테이프로 가면 장면 색으로 바뀐다
+    const photoTop = scene === 'opening' && !openingStep && document.documentElement.classList.contains('paging');
+    const color = photoTop ? '#220a02' : groundFor[scene](); // 사진 맨 윗줄의 평균 색 (hero-tall.jpg, 12/10)
     document.documentElement.style.setProperty('--ground', color);
     if (themeMeta) themeMeta.content = color;
   };
@@ -69,9 +73,9 @@
   // 지금 장면: 바탕색, 오른쪽 점, 그 장면의 재생
   let goToPage = null;   // 움직이는 화면에서 넘기기를 맡는 함수
   let onSceneEnter = null;
-  let openingStep = 0;   // 첫 화면: 0 = 사진, 1 = 테이프
   const dots = $$('.dots a');
   const markDots = () => {
+    if (scene === 'opening') setGround(); // 사진 ↔ 테이프에서 위쪽 막대 색이 바뀐다
     const key = scene === 'opening' && openingStep ? 'tape' : scene;
     dots.forEach((a) => {
       if (a.hash === `#${key}`) a.setAttribute('aria-current', 'step');
@@ -261,7 +265,14 @@
   // 화면을 돌리거나 창 크기를 바꿔 방식이 바뀌면 보던 장면에서 이어 본다. 앞 방식을 정리하는 동안 위치가 흔들려
   // 장면이 잘못 바뀌므로, 방식이 바뀌기 바로 전에 오는 resize에서 기억해 둔다
   let sceneBeforeResize = scene;
-  window.addEventListener('resize', () => { sceneBeforeResize = scene; });
+  // 첫 화면은 사진/테이프 두 걸음이라 테이프면 'tape'로 기억한다 (12/10, 휴대폰을 돌리면 테이프에서 사진으로 돌아가던 것).
+  // 넘기는 화면은 걸음으로, 쌓인 화면은 테이프가 화면 가운데 위로 올라왔는지로 본다
+  const resumeKey = () => {
+    if (scene !== 'opening') return scene;
+    const atTape = goToPage ? openingStep === 1 : $('.opening .tape-wrap').getBoundingClientRect().top < innerHeight / 2;
+    return atTape ? 'tape' : 'opening';
+  };
+  window.addEventListener('resize', () => { sceneBeforeResize = resumeKey(); });
   const mm = gsap.matchMedia();
 
   mm.add({
@@ -349,7 +360,7 @@
       const made = [];
       const playOnce = (trigger, build) => {
         let tl = null;
-        const done = resumeAt !== 'opening' && $(trigger).closest(`.${resumeAt}`); // 돌리기 전에 보던 장면은 다시 재생하지 않고 끝 모습으로
+        const done = resumeAt !== 'opening' && $(trigger).closest(`.${resumeAt === 'tape' ? 'opening' : resumeAt}`); // 돌리기 전에 보던 장면은 다시 재생하지 않고 끝 모습으로
         ScrollTrigger.create({ trigger, start: 'top bottom', once: true, onEnter: () => { tl = build().pause(0); made.push(tl); } });
         ScrollTrigger.create({ trigger, start: 'top 70%', once: true, onEnter: () => { if (tl) { if (done) tl.progress(1); else tl.play(0); } } });
       };
@@ -374,7 +385,7 @@
       playOnce('.jcard', buildEnd);
       // 이어 볼 장면을 화면 가운데에 (지금 장면은 화면 가운데로 정하므로). 화면보다 길면 맨 위에
       if (resumeAt !== 'opening') requestAnimationFrame(() => {
-        const el = $(`.${resumeAt}`);
+        const el = resumeAt === 'tape' ? $('.opening .tape-wrap') : $(`.${resumeAt}`);
         el.scrollIntoView({ block: el.offsetHeight < innerHeight ? 'center' : 'start' });
       });
       return () => {
@@ -403,6 +414,7 @@
     const scroller = { y: 0 };
     let scrollTween = null;
 
+    let jump = false; // 참이면 미끄러지지 않고 바로 그 장에 선다 (돌린 뒤 이어 보기, #장면 주소)
     const goTo = (i) => {
       if (i < 0 || i >= pages.length) return;
       index = i;
@@ -415,7 +427,8 @@
       if (scrollTween) scrollTween.kill();
       scrollTween = gsap.to(scroller, {
         y: target,
-        duration: 0.9,
+        duration: jump ? 0 : 0.9,
+        immediateRender: jump, // to()는 시간이 0이어도 다음 틱에 그린다. 그 한 프레임에 점 1이 보이지 않게
         ease: 'power2.inOut',
         onUpdate: () => window.scrollTo(0, scroller.y),
         onComplete: () => {
@@ -650,7 +663,11 @@
 
     // #장면 주소로 들어왔으면 그 장으로
     const start = dots.findIndex((a) => a.hash === (firstHash || `#${resumeAt}`));
+    // 맨 위에서 미끄러져 가면 돌린 뒤 점 1이 잠깐 보인다 (12/10 시뮬레이터). 바로 그 장에 선다
+    jump = true;
     if (start > 0) goToPage(start);
+    jump = false;
+    if (!firstHash && resumeAt === 'tape') opening.progress(1); // 돌리기 전에 테이프였으면 사진이 다시 줄어드는 연출 없이 테이프로
 
     return () => {
       Object.values(running).forEach((t) => t.revert());
