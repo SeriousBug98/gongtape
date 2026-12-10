@@ -859,6 +859,45 @@
       if (freeAt(index)) observer.disable(); else observer.enable();
     };
     const onRefresh = () => { remeasureOpening(); realign(); };
+
+    // 다음 장면 안내: 멈춰 선 장의 연출이 끝났고 아래에 장면이 더 있으면 가운데 아래 줄을 보인다 (12/10).
+    // 첫 화면의 사진은 자기 줄이 있고, 긴 장면·끝 장은 그 안에서 스크롤하니 보이지 않는다
+    const cueNext = $('.cue-next');
+    const cueLine = cueNext && cueNext.querySelector('.cue');
+    // 줄 자리(위·가운데·아래)에 장면 바탕이나 화면만 한 틀이 아닌 것(일기 창, 노래 칸 등)이 있으면 겹치니 보이지 않는다.
+    // 휴대폰에서는 쓰는 동안·오늘의 노래의 내용이 화면 아래까지 내려온다. 장면 이름 대신 그 자리를 재서 화면 크기가 바뀌어도 맞는다.
+    // 자리가 애매하면 넣지 않는다 (12/10 사용자: 억지로 넣지 않기)
+    const cueFree = () => {
+      const r = cueLine.getBoundingClientRect();
+      return [r.top, r.top + r.height / 2, r.bottom - 1].every((y) => {
+        const el = document.elementFromPoint(r.left + r.width / 2, y);
+        if (!el) return true;
+        const b = el.getBoundingClientRect();
+        return pages.includes(el) || el === document.body || (b.width >= innerWidth * 0.95 && b.height >= innerHeight * 0.6);
+      });
+    };
+    let cueSince = 0; // 보여도 되는 상태가 시작된 때 (0 = 아님)
+    let cueChecked = 0;
+    let cueOn = false;
+    const watchCue = () => {
+      if (!cueNext) return;
+      const want = !moving && index < pages.length - 1 && !freeAt(index) && !(index === 0 && openingStep === 0) && !playingNow();
+      const now = performance.now();
+      if (!want) cueSince = 0;
+      else if (!cueSince) cueSince = now;
+      // 연출이 끝나도 CSS로 움직이는 것이 남아 있을 수 있어, 0.6초 뒤부터 0.4초마다 자리를 다시 잰다 (매 프레임 재지 않게)
+      let on = false;
+      if (want && now - cueSince >= 600) {
+        if (now - cueChecked < 400) return;
+        cueChecked = now;
+        on = cueFree();
+      }
+      if (on === cueOn) return;
+      cueOn = on;
+      cueNext.classList.toggle('is-on', on);
+      if (on) { cueLine.style.animation = 'none'; void cueLine.offsetWidth; cueLine.style.animation = ''; } // 나타날 때마다 다시 숨 쉰다
+    };
+    gsap.ticker.add(watchCue);
     ScrollTrigger.addEventListener('refresh', onRefresh);
 
     watchScene('opening');
@@ -882,6 +921,8 @@
       opening.revert();
       openingStep = 0;
       ScrollTrigger.removeEventListener('refresh', onRefresh);
+      gsap.ticker.remove(watchCue);
+      if (cueNext) cueNext.classList.remove('is-on');
       if (scrollTween) scrollTween.kill();
       observer.kill();
       window.removeEventListener('wheel', countWheel, { capture: true });
