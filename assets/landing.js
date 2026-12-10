@@ -565,13 +565,25 @@
     const countWheel = (e) => {
       if (e.ctrlKey) return;
       const now = performance.now();
-      if (now - lastWheel > 200) gesture++;
+      if (now - lastWheel > 200) { gesture++; edgeMin = Infinity; }
       lastWheel = now;
+    };
+    // 트랙패드는 손을 뗀 뒤에도 관성 휠이 1~2초 이어져, 다시 쓸어도 200ms 틈이 생기지 않는다 (12/10, 끝 장 맨 위에서 안 올라감).
+    // 긴 장면 끝에 막혀 있는 동안 휠이 작게 줄었다가(관성 꼬리) 다시 커지면 새로 쓴 손짓으로 본다. 관성은 줄기만 한다
+    let edgeMin = Infinity;
+    const pushedAgain = (d) => {
+      const a = Math.abs(d); (window.__dbg ||= []).push(['pa', a, edgeMin, gesture, usedGesture]);
+      if (a < edgeMin) edgeMin = a;
+      if (edgeMin > 4 || a < Math.max(10, edgeMin * 3)) return false;
+      edgeMin = Infinity;
+      gesture++;
+      return true;
     };
     // 두 번째 손가락이 닿으면(핀치) 그 터치가 끝날 때까지 넘기지 않는다. 확대 뒤 한 손가락만 남아 움직여도 (12/3)
     const countTouch = (e) => { gesture++; if (e.touches.length > 1) usedGesture = gesture; };
     // 화면보다 긴 장면 안: 평소처럼 스크롤하되 장면 끝에서 멈추고, 끝에서 새로 쓸면 앞뒤 장으로
     const freeWheel = (e) => {
+      (window.__dbg ||= []).push(['fw', e.deltaY, moving, index, gesture, usedGesture, moveGesture, freeAt(index)]);
       if (e.ctrlKey || moving || !freeAt(index)) return;
       if (gesture === moveGesture) { e.preventDefault(); return; } // 넘기게 한 손짓의 관성은 장면 안을 스크롤하지 않는다
       if (innerAt(index)) {
@@ -583,11 +595,12 @@
         const atBottom = inner.scrollTop + inner.clientHeight >= inner.scrollHeight - 1;
         if (wy < 0 ? !atTop : !atBottom) {
           usedGesture = gesture;
+          edgeMin = Infinity;
           if (!inner.contains(e.target)) { e.preventDefault(); inner.scrollBy(0, wy); }
           return;
         }
         e.preventDefault();
-        if (wy >= 0 || gesture === usedGesture) return;
+        if (wy >= 0 || (gesture === usedGesture && !pushedAgain(wy))) return;
         usedGesture = gesture;
         move(-1);
         return;
@@ -596,11 +609,15 @@
       const bottom = top + pages[index].offsetHeight - viewH();
       const dy = e.deltaY * (e.deltaMode === 1 ? 16 : 1);
       const next = scrollY + dy;
-      if (next >= top - 1 && next <= bottom + 1) { usedGesture = gesture; return; } // 장면 안
+      if (next >= top - 1 && next <= bottom + 1) { // 장면 안
+        usedGesture = gesture;
+        if (scrollY > top + 1 && scrollY < bottom - 1) edgeMin = Infinity; // 끝에 붙은 채 들어온 1px 관성 꼬리는 끝에 막힌 것으로 친다
+        return;
+      }
       e.preventDefault();
       const edge = dy < 0 ? top : bottom;
       if (Math.abs(scrollY - edge) > 1) { window.scrollTo(0, edge); usedGesture = gesture; return; } // 끝까지만
-      if (gesture === usedGesture) return; // 끝까지 온 손짓은 여기서 멈춘다
+      if (gesture === usedGesture && !pushedAgain(dy)) return; // 끝까지 온 손짓은 여기서 멈춘다 (다시 쓸면 넘긴다)
       if (dy > 0 && index >= pages.length - 1) return;
       usedGesture = gesture;
       move(dy < 0 ? -1 : 1);
