@@ -572,7 +572,7 @@
     // 긴 장면 끝에 막혀 있는 동안 휠이 작게 줄었다가(관성 꼬리) 다시 커지면 새로 쓴 손짓으로 본다. 관성은 줄기만 한다
     let edgeMin = Infinity;
     const pushedAgain = (d) => {
-      const a = Math.abs(d); (window.__dbg ||= []).push(['pa', a, edgeMin, gesture, usedGesture]);
+      const a = Math.abs(d);
       if (a < edgeMin) edgeMin = a;
       if (edgeMin > 4 || a < Math.max(10, edgeMin * 3)) return false;
       edgeMin = Infinity;
@@ -583,7 +583,6 @@
     const countTouch = (e) => { gesture++; if (e.touches.length > 1) usedGesture = gesture; };
     // 화면보다 긴 장면 안: 평소처럼 스크롤하되 장면 끝에서 멈추고, 끝에서 새로 쓸면 앞뒤 장으로
     const freeWheel = (e) => {
-      (window.__dbg ||= []).push(['fw', e.deltaY, moving, index, gesture, usedGesture, moveGesture, freeAt(index)]);
       if (e.ctrlKey || moving || !freeAt(index)) return;
       if (gesture === moveGesture) { e.preventDefault(); return; } // 넘기게 한 손짓의 관성은 장면 안을 스크롤하지 않는다
       if (innerAt(index)) {
