@@ -1342,3 +1342,13 @@ html:not(.motion) .case-block { --u: min(1.5px, calc((100vw - 2.5rem) / 436)); }
 @media (max-height: 639px) {
   .paging .detail-side h3 { display: none; }
 }
+/* 끝 (5단계, 12/10): 장 높이에 두고 그 안에서 스크롤한다 (정한 것 3). 속지 내용은 줄이지 않는다.
+   케이스·속지가 한 화면에 들어가면 가운데, 넘치면 맨 위부터 (위아래 auto 여백은 넘칠 때 0이 된다) */
+.paging .end {
+  height: var(--page);
+  min-height: 0;
+  align-items: flex-start;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.paging .end-row { margin-block: auto; }
