@@ -501,9 +501,21 @@
     const scroller = { y: 0 };
     let scrollTween = null;
 
+    let wheelTo = null; // 긴 장면 안에서 휠로 가려는 스크롤 위치
+    // 긴 장면 안의 휠 스크롤: 가려는 자리로 0.3초 동안 부드럽게 따라간다 (마우스 휠의 큰 한 칸도 뚝 끊기지 않게)
+    const glide = (y) => {
+      if (wheelTo === null) scroller.y = scrollY; // isActive()는 트윈의 첫 틱 전에는 거짓이라 wheelTo로 판단한다
+      wheelTo = y;
+      if (scrollTween) scrollTween.kill();
+      scrollTween = gsap.to(scroller, { y, duration: 0.3, ease: 'power3.out', onUpdate: () => window.scrollTo(0, scroller.y), onComplete: () => { wheelTo = null; } });
+    };
+    // 키보드 스크롤이나 높이 다시 재기가 휠 미끄러짐에 덮이지 않게 멈춘다
+    const stopGlide = () => { if (wheelTo !== null && scrollTween) scrollTween.kill(); wheelTo = null; };
     let jump = false; // 참이면 미끄러지지 않고 바로 그 장에 선다 (돌린 뒤 이어 보기, #장면 주소)
+    let from = null; // 휠로 넘어가는 중이면 떠나온 장 (휠로 반대쪽을 쓸면 되돌아간다. 점·키보드로 넘긴 것은 되돌리지 않는다)
     const goTo = (i, s = 0) => {
       if (i < 0 || i >= pages.length) return;
+      from = null;
       index = i;
       sub = Math.min(Math.max(s, 0), stopsOf(i) - 1);
       moving = true;
@@ -514,6 +526,7 @@
       if (innerAt(i) && !jump) inner.scrollTop = 0; // 끝 장은 맨 위부터
       scroller.y = scrollY;
       if (scrollTween) scrollTween.kill();
+      wheelTo = null;
       scrollTween = gsap.to(scroller, {
         y: target,
         duration: jump ? 0 : 0.9,
@@ -531,14 +544,19 @@
         },
       });
     };
-    const step = (dir) => {
+    const step = (dir, e) => {
       if (gesture === usedGesture) return; // 같은 손짓이 이어지는 중
       usedGesture = gesture;
-      if (moving) return;
+      if (moving) {
+        // 넘어가는 중에 휠로 반대쪽을 쓸면 떠나온 장으로 되돌아간다 (12/10, 데스크톱에서 멈칫. 전에는 도착할 때까지 무시했다).
+        // 손가락·키보드는 그대로
+        if (e && e.type === 'wheel' && from && dir === Math.sign(from.i - index || from.s - sub)) goTo(from.i, from.s); // 한 번만 (goTo가 from을 지운다)
+        return;
+      }
       if (dir > 0 && playingNow()) { fastForward(); return; } // 연출 중: 끝 모습까지 빨리 감기
       if (index === 0 && dir > 0 && openingStep === 0) { playOpening(); return; }
       if (index === 0 && dir < 0 && openingStep === 1) { rewindOpening(); return; }
-      move(dir);
+      if (e && e.type === 'wheel') wheelMove(dir); else move(dir);
     };
     // 한 장 앞뒤로: 두 장 장면 안이면 그 안에서, 아니면 옆 장면으로 (위로 가면 그 장면의 마지막 장에 선다)
     const move = (dir) => {
@@ -547,6 +565,7 @@
       const i = index + dir;
       if (i >= 0 && i < pages.length) goTo(i, dir < 0 ? stopsOf(i) - 1 : 0);
     };
+    const wheelMove = (dir) => { const was = { i: index, s: sub }; move(dir); if (moving) from = was; };
 
     // 지금 장면의 연출을 남은 시간과 상관없이 0.5초 안에 끝낸다 (테이프 빨리 감기)
     // 연출 중인가: 지금 장의 타임라인이 앞으로 재생되고 있으면 (되감는 중은 아님)
@@ -562,28 +581,33 @@
       if (left > 0.5) t.timeScale(t.timeScale() * (left / 0.5));
     };
     // Ctrl+바퀴는 핀치·확대라 넘기기에 쓰지 않는다
+    // 트랙패드는 손을 뗀 뒤에도 관성 휠이 1~2초 이어져, 다시 쓸어도 200ms 틈이 생기지 않는다 (12/10, 데스크톱 끝 장에서 멈칫).
+    // 그래서 휠이 크게 움직였다가(10 이상) 거의 0까지 줄고(4 이하, 관성 꼬리) 다시 커지면 새 손짓으로 센다. 관성은 줄기만 한다.
+    // 쓰기 시작할 때 작은 값부터 커지는 것은 앞에 큰 값이 없어서 새 손짓으로 세지 않는다
+    // 방향이 바뀌어도 새 손짓이다 (관성은 방향을 바꾸지 않는다. 손짓 끝의 ±1 흔들림은 세지 않는다)
+    let wheelPeak = 0;
+    let wheelLow = Infinity;
+    let wheelSign = 0;
     const countWheel = (e) => {
       if (e.ctrlKey) return;
       const now = performance.now();
-      if (now - lastWheel > 200) { gesture++; edgeMin = Infinity; }
+      const a = Math.abs(e.deltaY * (e.deltaMode === 1 ? 16 : 1));
+      const sign = Math.sign(e.deltaY);
+      const again = wheelPeak >= 10 && wheelLow <= 4 && a >= Math.max(10, wheelLow * 3);
+      const turned = sign && wheelSign && sign !== wheelSign && a >= 4;
+      if (sign && a >= 4) wheelSign = sign;
+      if (now - lastWheel > 200 || again || turned) { gesture++; wheelPeak = a; wheelLow = Infinity; }
+      else if (a > wheelPeak) { wheelPeak = a; wheelLow = Infinity; }
+      else if (a > 0) wheelLow = Math.min(wheelLow, a); // 가로 휠(세로 0)은 세지 않는다
       lastWheel = now;
-    };
-    // 트랙패드는 손을 뗀 뒤에도 관성 휠이 1~2초 이어져, 다시 쓸어도 200ms 틈이 생기지 않는다 (12/10, 끝 장 맨 위에서 안 올라감).
-    // 긴 장면 끝에 막혀 있는 동안 휠이 작게 줄었다가(관성 꼬리) 다시 커지면 새로 쓴 손짓으로 본다. 관성은 줄기만 한다
-    let edgeMin = Infinity;
-    const pushedAgain = (d) => {
-      const a = Math.abs(d);
-      if (a < edgeMin) edgeMin = a;
-      if (edgeMin > 4 || a < Math.max(10, edgeMin * 3)) return false;
-      edgeMin = Infinity;
-      gesture++;
-      return true;
     };
     // 두 번째 손가락이 닿으면(핀치) 그 터치가 끝날 때까지 넘기지 않는다. 확대 뒤 한 손가락만 남아 움직여도 (12/3)
     const countTouch = (e) => { gesture++; if (e.touches.length > 1) usedGesture = gesture; };
-    // 화면보다 긴 장면 안: 평소처럼 스크롤하되 장면 끝에서 멈추고, 끝에서 새로 쓸면 앞뒤 장으로
+    // 화면보다 긴 장면 안: 평소처럼 스크롤하고, 장면 끝을 넘어가면 그 손짓 그대로 앞뒤 장으로 (12/10).
+    // 전에는 끝에서 한 번 멈추고 새로 쓸어야 넘겼는데, Chrome은 첫 휠을 막지 않은 손짓의 나머지(관성 포함)를 막을 수 없게 보낸다.
+    // 그래서 장면 안에서 시작한 손짓은 끝에서 멈추지 못하고 앞 장면에 걸쳐 섰다가, 다음 손짓에 튀거나 반응하지 않았다
     const freeWheel = (e) => {
-      if (e.ctrlKey || moving || !freeAt(index)) return;
+      if (e.ctrlKey || moving || !freeAt(index) || zoomed()) return; // 확대 중에는 브라우저에 맡긴다
       if (gesture === moveGesture) { e.preventDefault(); return; } // 넘기게 한 손짓의 관성은 장면 안을 스크롤하지 않는다
       if (innerAt(index)) {
         // 끝 장의 스크롤 칸: 안에서 스크롤하고, 맨 위에서 새로 올리면 앞 장으로 (아래로는 다음 장이 없다).
@@ -594,32 +618,30 @@
         const atBottom = inner.scrollTop + inner.clientHeight >= inner.scrollHeight - 1;
         if (wy < 0 ? !atTop : !atBottom) {
           usedGesture = gesture;
-          edgeMin = Infinity;
           if (!inner.contains(e.target)) { e.preventDefault(); inner.scrollBy(0, wy); }
           return;
         }
         e.preventDefault();
-        if (wy >= 0 || (gesture === usedGesture && !pushedAgain(wy))) return;
+        if (wy >= 0 || gesture === usedGesture) return;
         usedGesture = gesture;
-        move(-1);
+        wheelMove(-1);
         return;
       }
       const top = pageTop(index);
       const bottom = top + pages[index].offsetHeight - viewH();
       const dy = e.deltaY * (e.deltaMode === 1 ? 16 : 1);
-      const next = scrollY + dy;
-      if (next >= top - 1 && next <= bottom + 1) { // 장면 안
-        usedGesture = gesture;
-        if (scrollY > top + 1 && scrollY < bottom - 1) edgeMin = Infinity; // 끝에 붙은 채 들어온 1px 관성 꼬리는 끝에 막힌 것으로 친다
-        return;
-      }
-      e.preventDefault();
-      const edge = dy < 0 ? top : bottom;
-      if (Math.abs(scrollY - edge) > 1) { window.scrollTo(0, edge); usedGesture = gesture; return; } // 끝까지만
-      if (gesture === usedGesture && !pushedAgain(dy)) return; // 끝까지 온 손짓은 여기서 멈춘다 (다시 쓸면 넘긴다)
-      if (dy > 0 && index >= pages.length - 1) return;
+      if (!dy) return;
+      // 장면 안의 휠도 Chrome에 맡기지 않고 페이지가 직접 스크롤한다 (12/10). 첫 휠을 막지 않으면 Chrome은 그 손짓의 나머지를
+      // 막을 수 없게 보내고 자기 쪽에서 따로 스크롤해서, 장면 끝에서 앞 장으로 넘길 때 넘기는 움직임과 서로 화면을 끌어당겼다
+      if (e.cancelable) e.preventDefault();
+      const base = wheelTo ?? scrollY; // 미끄러지는 중이면 가려던 자리에서 더한다
+      const next = base + dy;
+      if (next >= top && next <= bottom) { usedGesture = gesture; if (e.cancelable) glide(next); return; } // 장면 안
       usedGesture = gesture;
-      move(dy < 0 ? -1 : 1);
+      if (!e.cancelable) return; // 브라우저가 스스로 스크롤하는 손짓이면 넘기지 않는다 (둘이 화면을 끌어당기지 않게)
+      const edge = dy < 0 ? top : bottom;
+      if (Math.abs(base - edge) > 1) { glide(edge); return; } // 끝에 서고 나서 넘긴다 (마우스 한 칸이 끝 몇 줄을 건너뛰지 않게. 트랙패드는 다음 신호에 바로 넘어간다)
+      wheelMove(dy < 0 ? -1 : 1); // 앞뒤 장이 없으면(첫 장 위, 마지막 장 아래) 그대로 선다
     };
     const onKey = (e) => {
       const k = e.key;
@@ -641,6 +663,7 @@
       }
       if (isTall(index)) {
         // 긴 장면 안: 장면 끝까지만 스크롤하고, 끝에서 다시 누르면 앞뒤 장으로
+        stopGlide();
         const top = pageTop(index);
         const bottom = top + pages[index].offsetHeight - viewH();
         const edge = down ? bottom : top;
@@ -703,8 +726,8 @@
       tolerance: 10,
       preventDefault: true,
       ignoreCheck: (e) => e.ctrlKey || (e.touches && e.touches.length > 1) || zoomed(), // 두 손가락은 확대
-      onDown: () => step(-1),
-      onUp: () => step(1),
+      onDown: (self) => step(-1, self.event),
+      onUp: (self) => step(1, self.event),
     });
     // 점은 연출을 기다리지 않는다. 점 1·2는 첫 화면의 두 걸음, 그다음부터 장면 하나씩
     goToPage = (d) => {
@@ -828,6 +851,7 @@
     // 장면 높이나 창 크기가 바뀌면(일기 열기·닫기, 창 크기, 전체 화면) 지금 장에 다시 맞춘다
     const realign = () => {
       if (moving) return;
+      stopGlide();
       const top = pageTop(index) + sub * viewH(); // 두 장 장면은 지금 장의 위치에 딱 맞춘다
       const bottom = isTall(index) ? top + pages[index].offsetHeight - viewH() : top;
       const y = Math.min(bottom, Math.max(top, scrollY));
