@@ -40,7 +40,10 @@
 
 html { background: #242120; color-scheme: dark; }
 /* 랜딩 페이지: 아이폰 Safari는 위아래 막대 자리를 바깥 바탕색으로 칠한다. 장면 색을 따라가게 해 아래에 진한 띠가 잘려 보이지 않게 (12/3) */
-html:has(.ground) { background: var(--ground); }
+html:has(.ground) { background: var(--ground-now, var(--ground)); }
+/* 12/11: 바깥 바탕은 2.5초 전환 없이 바로 새 색으로 (--ground-now는 등록하지 않은 변수라 전환이 없다).
+   점으로 갈색 장면에서 회색 장면으로 건너뛰면 화면은 0.9초에 서는데 바탕은 2.5초에 걸쳐 바뀌어서,
+   Safari가 중간 색을 아래 막대 뒤 띠에 칠한 채 다시 읽지 않았다 (실제 아이폰·시뮬레이터) */
 
 body {
   margin: 0;

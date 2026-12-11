@@ -66,6 +66,7 @@
     const photoTop = scene === 'opening' && !openingStep && document.documentElement.classList.contains('paging');
     const color = photoTop ? '#220a02' : groundFor[scene](); // 사진 맨 윗줄의 평균 색 (hero-tall.jpg, 12/10)
     document.documentElement.style.setProperty('--ground', color);
+    document.documentElement.style.setProperty('--ground-now', color); // 바깥 바탕(Safari 막대 띠)은 전환 없이 바로 (site.css)
     if (themeMeta) themeMeta.content = color;
   };
   setGround();
